@@ -1,10 +1,12 @@
-import { analyzeSubmission, buildCopyReport } from "./scoring.js";
+import { inferLandingPageFields } from "./landing-page-parser.js";
+import { FIELD_KEYS, analyzeSubmission, buildCopyReport, buildPackRequest, getTopIssueBadge } from "./scoring.js";
 import { downloadCanvas, renderCard } from "./card.js";
 import { DEMO_PRESETS } from "./demo-presets.js";
 
 const form = document.querySelector("#roastForm");
 const scoreValue = document.querySelector("#scoreValue");
 const leakLevel = document.querySelector("#leakLevel");
+const topIssueBadge = document.querySelector("#topIssueBadge");
 const roastText = document.querySelector("#roastText");
 const bulletList = document.querySelector("#bulletList");
 const fixList = document.querySelector("#fixList");
@@ -13,9 +15,17 @@ const rewriteSuggestionsList = document.querySelector("#rewriteSuggestionsList")
 const copyReport = document.querySelector("#copyReport");
 const canvas = document.querySelector("#resultCanvas");
 const demoSelect = document.querySelector("#demoSelect");
+const landingPaste = document.querySelector("#landingPaste");
+const inferButton = document.querySelector("#inferButton");
 const copyButton = document.querySelector("#copyButton");
+const packButton = document.querySelector("#packButton");
 const downloadButton = document.querySelector("#downloadButton");
 const shareButton = document.querySelector("#shareButton");
+
+const EMPTY_FORM_VALUES = Object.fromEntries(FIELD_KEYS.map((key) => [key, ""]));
+EMPTY_FORM_VALUES.offerType = "saas-subscription";
+EMPTY_FORM_VALUES.priceCurrency = "EUR";
+EMPTY_FORM_VALUES.priceCadence = "one-time-forever";
 
 let currentAnalysis = analyzeSubmission({});
 
@@ -63,16 +73,55 @@ function renderRewriteSuggestions(rewriteSuggestions) {
 
       label.textContent = `${suggestion.label}: `;
       text.textContent = suggestion.text;
-      item.append(label, text);
+      item.append(label, text, createCopyButton(`${suggestion.label}: ${suggestion.text}`, "rewrite"));
       return item;
     }),
   );
 }
 
+function renderFixes(fixes) {
+  fixList.replaceChildren(
+    ...fixes.map((fix) => {
+      const item = document.createElement("li");
+      const text = document.createElement("span");
+
+      text.textContent = fix;
+      item.append(text, createCopyButton(fix, "fix"));
+      return item;
+    }),
+  );
+}
+
+function createCopyButton(text, kind) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "inline-copy";
+  button.setAttribute("data-copy-kind", kind);
+  button.textContent = "Copy";
+
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Copy blocked";
+    }
+    setTimeout(() => {
+      button.textContent = "Copy";
+    }, 1100);
+  });
+
+  return button;
+}
+
 function updateResult(analysis) {
   currentAnalysis = analysis;
+  const topIssue = getTopIssueBadge(analysis);
+
   scoreValue.textContent = String(analysis.score);
   leakLevel.textContent = `${analysis.leakLevel} - ${analysis.estimatedLeak}`;
+  topIssueBadge.textContent = topIssue.label;
+  topIssueBadge.title = topIssue.detail;
   roastText.textContent = analysis.roast;
   renderScoreBreakdown(analysis.scoreBreakdown);
   renderRewriteSuggestions(analysis.rewriteSuggestions);
@@ -83,13 +132,7 @@ function updateResult(analysis) {
       return item;
     }),
   );
-  fixList.replaceChildren(
-    ...analysis.fixes.map((fix) => {
-      const item = document.createElement("li");
-      item.textContent = fix;
-      return item;
-    }),
-  );
+  renderFixes(analysis.fixes);
   copyReport.value = buildCopyReport(analysis);
   renderCard(canvas, analysis);
 }
@@ -101,6 +144,10 @@ function setFormValues(values) {
       field.value = value;
     }
   }
+}
+
+function resetFormValues() {
+  setFormValues(EMPTY_FORM_VALUES);
 }
 
 function loadDemo(index = 0) {
@@ -135,6 +182,22 @@ demoSelect.addEventListener("change", () => {
   loadDemo(Number(demoSelect.value));
 });
 
+inferButton.addEventListener("click", () => {
+  const inferred = inferLandingPageFields(landingPaste.value);
+  resetFormValues();
+  setFormValues(inferred);
+  updateFromForm();
+  setAppState("inferred");
+});
+
+function buildShareText(analysis) {
+  return [
+    `My Revenue Leak Score: ${analysis.score}/100`,
+    analysis.roast,
+    "Fix the leaks before you buy ads.",
+  ].join("\n");
+}
+
 copyButton.addEventListener("click", async () => {
   copyReport.select();
   try {
@@ -153,20 +216,47 @@ copyButton.addEventListener("click", async () => {
   }, 1200);
 });
 
+packButton.addEventListener("click", async () => {
+  const packRequest = buildPackRequest(currentAnalysis);
+  try {
+    await navigator.clipboard.writeText(packRequest);
+    packButton.textContent = "Pack request copied";
+    setAppState("pack-copied");
+  } catch {
+    copyReport.value = packRequest;
+    copyReport.select();
+    packButton.textContent = "Selected request";
+    setAppState("pack-selected");
+  }
+  setTimeout(() => {
+    packButton.textContent = "Copy pack request";
+    if (document.documentElement.dataset.appState === "pack-copied" || document.documentElement.dataset.appState === "pack-selected") {
+      setAppState("analyzed");
+    }
+  }, 1400);
+});
+
 downloadButton.addEventListener("click", () => {
   downloadCanvas(canvas);
   setAppState("downloaded");
 });
 
-shareButton.addEventListener("click", () => {
-  const shareText = [
-    `My Revenue Leak Score: ${currentAnalysis.score}/100`,
-    currentAnalysis.roast,
-    "Fix the leaks before you buy ads.",
-  ].join("\n");
-  const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`;
-  window.open(shareUrl, "_blank", "noopener,noreferrer");
-  setAppState("shared");
+shareButton.addEventListener("click", async () => {
+  const shareText = buildShareText(currentAnalysis);
+  try {
+    await navigator.clipboard.writeText(shareText);
+    shareButton.textContent = "Share text copied";
+    setAppState("share-copied");
+  } catch {
+    shareButton.textContent = "Copy blocked";
+    setAppState("share-copy-blocked");
+  }
+  setTimeout(() => {
+    shareButton.textContent = "Copy share text";
+    if (document.documentElement.dataset.appState === "share-copied" || document.documentElement.dataset.appState === "share-copy-blocked") {
+      setAppState("analyzed");
+    }
+  }, 1400);
 });
 
 mountDemoOptions();

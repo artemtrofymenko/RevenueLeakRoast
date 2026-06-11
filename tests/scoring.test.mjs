@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   FIELD_KEYS,
   analyzeSubmission,
+  buildPackRequest,
   buildCopyReport,
+  getTopIssueBadge,
   normalizeSubmission,
 } from "../src/scoring.js";
 import { PHRASE_BANK, selectPhrases } from "../src/phrase-bank.js";
@@ -127,6 +129,53 @@ test("analysis returns deterministic rewrite suggestions for the highest-risk le
   assert.match(analysis.rewriteSuggestions.map((suggestion) => suggestion.text).join("\n"), /AI wrapper|workflow|proof|price/i);
   assert.match(report, /Rewrite suggestions:/);
   assert.match(report, /Headline formula:/);
+});
+
+test("rewrite suggestions are copy-ready drafts without placeholder brackets", () => {
+  const analysis = analyzeSubmission({
+    offerType: "saas-subscription",
+    icp: "busy founders who want AI to write marketing copy",
+    headline: "AI-powered content for everyone",
+    subhead: "Generate blogs, tweets, ads, and emails instantly with the best AI platform",
+    offer: "All-in-one AI writing tools",
+    price: "29",
+    priceCurrency: "EUR",
+    priceCadence: "monthly",
+    cta: "Get started",
+    proof: "10,000 generations created",
+    objection: "Buyers worry this is just another thin wrapper around ChatGPT",
+  });
+  const joinedSuggestions = analysis.rewriteSuggestions.map((suggestion) => suggestion.text).join("\n");
+
+  assert.match(joinedSuggestions, /Try:/);
+  assert.match(joinedSuggestions, /busy founders/i);
+  assert.match(joinedSuggestions, /29 EUR \(monthly\)/);
+  assert.doesNotMatch(joinedSuggestions, /\[[^\]]+\]/);
+});
+
+test("pack request stays productized and manual", () => {
+  const analysis = analyzeSubmission(strongSubmission);
+  const request = buildPackRequest(analysis);
+
+  assert.match(request, /I want the 49 EUR Revenue Leak Pack/);
+  assert.match(request, /Revenue Leak Score:/);
+  assert.match(request, /1-page human teardown/);
+  assert.match(request, /pasted text only/);
+  assert.match(request, /manual checkout/i);
+  assert.match(request, /No upload/);
+  assert.match(request, /no account/);
+  assert.match(request, /no call/);
+});
+
+test("top issue badge names the first action instead of repeating the whole report", () => {
+  const weak = analyzeSubmission(weakSubmission);
+  const strong = analyzeSubmission(strongSubmission);
+
+  assert.deepEqual(getTopIssueBadge(weak), {
+    label: "Add price anchor first",
+    detail: "Add a simple amount, currency, and cadence near the CTA.",
+  });
+  assert.equal(getTopIssueBadge(strong).label, "Tighten the strongest proof");
 });
 
 test("price cadence is normalized and reflected in the copy report", () => {

@@ -54,13 +54,18 @@ test("diagnostic workspace layout keeps form compact and result payoff first", a
   const expectedHooks = [
     "data-workspace-header",
     "data-input-panel",
+    "data-whole-page-paste",
+    "data-quick-start",
     "data-result-panel",
     "data-score-summary",
+    "data-top-issue",
+    "data-live-card-preview",
     "data-score-breakdown",
     "data-leak-list",
     "data-fix-list",
     "data-rewrite-suggestions",
     "data-paid-offer",
+    "data-pack-request",
     "data-share-card",
   ];
 
@@ -91,11 +96,78 @@ test("share text stays privacy-safe and does not include pasted submission field
   assert.notEqual(shareHandlerStart, -1);
   const shareHandler = appSource.slice(shareHandlerStart, appSource.indexOf("});", shareHandlerStart) + 3);
 
-  assert.match(shareHandler, /currentAnalysis\.score/);
-  assert.match(shareHandler, /currentAnalysis\.roast/);
+  assert.match(appSource, /function buildShareText\(analysis\)/);
+  assert.match(appSource, /analysis\.score/);
+  assert.match(appSource, /analysis\.roast/);
+  assert.match(shareHandler, /buildShareText\(currentAnalysis\)/);
+  assert.match(shareHandler, /navigator\.clipboard\.writeText/);
   assert.doesNotMatch(shareHandler, /currentAnalysis\.submission/);
   assert.doesNotMatch(shareHandler, /copyReport\.value/);
   assert.doesNotMatch(shareHandler, /getFormSubmission/);
+  assert.doesNotMatch(appSource, /window\.open/);
+  assert.doesNotMatch(appSource, /twitter\.com|intent\/tweet/);
+});
+
+test("conversion handoff surfaces the card preview and manual pack request", async () => {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const html = await readFile(join(root, "index.html"), "utf8");
+
+  assert.match(html, /data-quick-start/);
+  assert.match(html, /Paste these 5 bits/);
+  assert.match(html, /data-live-card-preview/);
+  assert.match(html, /Copy pack request/);
+  assert.match(html, /Get the 49 EUR teardown/);
+  assert.match(html, /Copy share text/);
+  assert.ok(
+    html.indexOf("data-live-card-preview") < html.indexOf("data-score-breakdown"),
+    "share card preview should be visible before detailed diagnostic sections",
+  );
+  assert.ok(
+    html.indexOf("data-pack-request") < html.indexOf("data-share-card"),
+    "manual pack request should be primary and export tools secondary",
+  );
+});
+
+test("paste inference and per-item copy controls are wired in static source", async () => {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
+
+  assert.match(html, /data-whole-page-paste/);
+  assert.match(html, /name="landingPaste"/);
+  assert.match(html, /id="inferButton"/);
+  assert.match(html, /Infer fields/);
+  assert.match(html, /data-top-issue/);
+  assert.match(appSource, /inferLandingPageFields/);
+  assert.match(appSource, /getTopIssueBadge/);
+  assert.match(appSource, /resetFormValues\(\)/);
+  assert.match(appSource, /resetFormValues\(\);\s*setFormValues\(inferred\);/);
+  assert.match(appSource, /createCopyButton/);
+  assert.match(appSource, /data-copy-kind/);
+  assert.match(appSource, /copyReport\.value = packRequest/);
+});
+
+test("manual launch experiment log tracks learning without analytics", async () => {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const log = await readFile(join(root, "launch", "experiment-log.md"), "utf8");
+
+  assert.match(log, /Manual Launch Experiment Log/);
+  assert.match(log, /No analytics/);
+  assert.match(log, /\| Date \| Channel \|/);
+  assert.match(log, /pack requests/i);
+});
+
+test("manual fulfillment and phrase tuning templates exist", async () => {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const fulfillment = await readFile(join(root, "launch", "fulfillment-template.md"), "utf8");
+  const tuning = await readFile(join(root, "launch", "phrase-bank-tuning.md"), "utf8");
+
+  assert.match(fulfillment, /49 EUR Revenue Leak Pack Fulfillment Template/);
+  assert.match(fulfillment, /5 rewritten headline\/CTA options/);
+  assert.match(fulfillment, /No upload/);
+  assert.match(tuning, /Phrase Bank Tuning Notes/);
+  assert.match(tuning, /3-5 real uses/);
+  assert.match(tuning, /painfully true/i);
 });
 
 test("price section separates amount from billing cadence", async () => {

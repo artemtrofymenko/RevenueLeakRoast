@@ -1045,6 +1045,23 @@ function getIssueSet(issues) {
   return new Set(issues.map((issue) => issue.id));
 }
 
+const TOP_ISSUE_LABELS = {
+  "missing-price": "Add price anchor first",
+  "price-value-mismatch": "Fix price proof first",
+  "catastrophic-price": "Fix price path first",
+  "proof-value-mismatch": "Proof must earn the price",
+  "no-proof": "Proof is decorative",
+  "activity-proof": "Proof is decorative",
+  "weak-cta": "CTA is too soft",
+  "generic-headline": "Headline is too vague",
+  "thin-subhead": "Subhead is too thin",
+  "thin-offer": "Offer is too blurry",
+  "vague-icp": "Buyer is too broad",
+  "missing-objection": "Objection is unanswered",
+  "ai-wrapper-risk": "AI wrapper smell is strong",
+  "hostile-tone": "Roast the leak, not buyer",
+};
+
 function buildRewriteSuggestions(submission, issues) {
   const issueIds = getIssueSet(issues);
   const buyer = getSnippet(submission.icp, "your exact buyer", 68);
@@ -1052,17 +1069,17 @@ function buildRewriteSuggestions(submission, issues) {
   const offerType = OFFER_TYPE_LABELS[submission.offerType] ?? OFFER_TYPE_LABELS[DEFAULT_OFFER_TYPE];
   const price = formatPriceSummary(submission) || "the visible price";
   const headlineText = issueIds.has("ai-wrapper-risk")
-    ? `Replace the AI wrapper claim with: "${buyer}: turn [specific input] into [specific output] using a workflow ChatGPT alone does not provide."`
-    : `Use: "${buyer}: fix [painful leak] before [expensive consequence]." Keep the mechanism visible, not just the category.`;
+    ? `Try: "${buyer}: turn messy marketing inputs into publish-ready copy with a workflow ChatGPT alone does not provide."`
+    : `Try: "${buyer}: fix the buying leak before warm prospects bounce." Keep the mechanism visible, not just the category.`;
   const ctaText = issueIds.has("weak-cta")
-    ? `Use a payoff CTA: "Get the [specific report/result]" or "Fix the [named leak]" instead of a motion CTA like "Get started."`
-    : `Make the CTA echo the output: "Get the ${offerType.toLowerCase()} teardown" plus one line saying what happens next.`;
+    ? `Try: "Get my ${offerType.toLowerCase()} teardown" with helper text: "No upload, no account, result in 60 seconds."`
+    : `Try: "Get the ${offerType.toLowerCase()} teardown" plus one line saying what happens next.`;
   const proofText = issueIds.has("proof-value-mismatch") || issueIds.has("activity-proof") || issueIds.has("no-proof")
-    ? `Upgrade proof from activity to risk reduction: [buyer/context] + [measured outcome] + [timeframe] + [why it supports ${price}].`
-    : `Sharpen proof into a before-after: who used ${offer}, what changed, and how fast.`;
+    ? `Try: "Used by ${buyer} to turn ${offer} into a clearer buyer argument before launch." Then add the strongest number you can defend.`
+    : `Try: "Before ${offer}, buyers stalled. After the teardown, the next click and objection became obvious."`;
   const priceText = issueIds.has("catastrophic-price") || issueIds.has("price-value-mismatch")
-    ? `Handle price directly: "This costs ${price} because [expensive problem], [specific deliverable], and [proof of outcome]."`
-    : `Keep price near the CTA and add one value anchor: what ${price} prevents, saves, or unlocks.`;
+    ? `Try: "This costs ${price} because unclear positioning burns budget faster than one focused teardown."`
+    : `Try: "For ${price}, get the leak, the rewrite angle, and the next CTA to test before buying traffic."`;
 
   return [
     {
@@ -1257,4 +1274,30 @@ export function buildCopyReport(analysis) {
     "Paid offer:",
     "Revenue Leak Pack - 49 EUR one-off. Includes a 1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, 1 polished share card, and delivery from pasted text only. No file upload required.",
   ].join("\n");
+}
+
+export function buildPackRequest(analysis) {
+  return [
+    "I want the 49 EUR Revenue Leak Pack.",
+    "Please send the manual checkout for the 1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, and 1 polished share card.",
+    "Fulfillment: pasted text only. No upload, no account, no call.",
+    "",
+    buildCopyReport(analysis),
+  ].join("\n");
+}
+
+export function getTopIssueBadge(analysis = {}) {
+  const issue = analysis.issues?.[0];
+
+  if (!issue) {
+    return {
+      label: "Tighten the strongest proof",
+      detail: "Add one sharper before-after or risk-reversal line before launch.",
+    };
+  }
+
+  return {
+    label: TOP_ISSUE_LABELS[issue.id] ?? issue.dimension ?? "Fix the first leak",
+    detail: issue.fix || issue.message || "Fix the highest-risk leak before buying traffic.",
+  };
 }

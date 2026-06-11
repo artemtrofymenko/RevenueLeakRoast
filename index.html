@@ -33,6 +33,31 @@
           </label>
         </div>
 
+        <div class="quick-start" data-quick-start>
+          <div>
+            <p class="eyebrow">Fastest useful paste</p>
+            <strong>Paste these 5 bits</strong>
+          </div>
+          <ul>
+            <li>ICP</li>
+            <li>Headline</li>
+            <li>Price</li>
+            <li>Proof</li>
+            <li>Objection</li>
+          </ul>
+        </div>
+
+        <div class="whole-page-paste" data-whole-page-paste>
+          <label>
+            Paste whole landing page
+            <textarea id="landingPaste" name="landingPaste" rows="5" placeholder="Paste a hero section, pricing block, proof line, CTA, or messy offer notes. This stays in page memory only."></textarea>
+          </label>
+          <div class="action-row">
+            <button type="button" id="inferButton" class="secondary-action">Infer fields</button>
+            <span class="fine-print">Fills the editable fields below when it can spot useful parts.</span>
+          </div>
+        </div>
+
         <form id="roastForm" class="roast-form">
           <fieldset class="field-group">
             <legend>Audience</legend>
@@ -141,12 +166,25 @@
               <p class="eyebrow">Revenue Leak Score</p>
               <strong id="scoreValue">--</strong>
             </div>
-            <span id="leakLevel" class="leak-level">Paste copy to begin</span>
+            <div class="score-badges">
+              <span id="leakLevel" class="leak-level">Paste copy to begin</span>
+              <span id="topIssueBadge" class="top-issue-badge" data-top-issue>First fix appears here</span>
+            </div>
           </div>
 
           <div class="roast-box">
             <p id="roastText">Your diagnostic will call out the clearest conversion leak without storing what you paste.</p>
           </div>
+
+          <section class="result-block live-card-preview" data-live-card-preview>
+            <div class="block-heading">
+              <p class="eyebrow">Share card preview</p>
+              <span>1080x1350</span>
+            </div>
+            <div class="card-stage">
+              <canvas id="resultCanvas" width="1080" height="1350" aria-label="Shareable Revenue Leak card"></canvas>
+            </div>
+          </section>
 
           <section class="result-block breakdown-block" data-score-breakdown>
             <div class="block-heading">
@@ -203,21 +241,20 @@
           <div class="paid-offer" data-paid-offer>
             <div>
               <p class="eyebrow">Next step after a painful score</p>
-              <strong>49 EUR Revenue Leak Pack</strong>
+              <strong>Get the 49 EUR teardown</strong>
               <p>1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, and 1 polished share card from pasted text only.</p>
             </div>
-            <button type="button" id="copyButton" class="secondary-action">Copy report</button>
+            <div class="paid-actions">
+              <button type="button" id="packButton" class="pack-action" data-pack-request>Copy pack request</button>
+              <button type="button" id="copyButton" class="secondary-action">Copy report</button>
+            </div>
           </div>
 
           <details class="share-card" data-share-card>
             <summary>Share card and export tools</summary>
-            <div class="card-stage">
-              <canvas id="resultCanvas" width="1080" height="1350" aria-label="Shareable Revenue Leak card"></canvas>
-            </div>
-
             <div class="action-row result-actions">
               <button type="button" id="downloadButton" class="secondary-action">Download PNG</button>
-              <button type="button" id="shareButton" class="secondary-action">Share text</button>
+              <button type="button" id="shareButton" class="secondary-action">Copy share text</button>
             </div>
           </details>
 
