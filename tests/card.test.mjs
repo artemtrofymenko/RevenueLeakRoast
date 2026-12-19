@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderCard } from "../src/card.js";
+import { renderCard } from "../src/ui/card.js";
 
 // A predictable text metric lets us check the layout without a browser dependency.
 function draw(overrides = {}, baseline = null) {

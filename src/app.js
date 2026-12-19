@@ -1,6 +1,6 @@
 import { inferLandingPageFields } from "./landing-page-parser.js";
 import { FIELD_KEYS, analyzeSubmission, buildCopyReport, buildShareText, getTopIssueBadge } from "./scoring.js";
-import { downloadCanvas, renderCard } from "./card.js";
+import { downloadCanvas, renderCard } from "./ui/card.js";
 import { DEMO_PRESETS } from "./demo-presets.js";
 
 const form = document.querySelector("#roastForm");

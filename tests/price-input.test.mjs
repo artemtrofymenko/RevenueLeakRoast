@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePriceAmount } from "../src/price-input.js";
+import { parsePriceAmount } from "../src/core/price-input.js";
 
 test("input amounts support cents and grouped thousands without locale dependencies", () => {
   for (const [input, amount] of [

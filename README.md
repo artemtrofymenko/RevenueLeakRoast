@@ -21,11 +21,11 @@ Paste-only browser MVP for finding weak spots in offer, pricing, CTA, proof, and
 
 - `index.html` - app shell.
 - `src/app.js` - UI state, demo presets, and button handlers.
-- `src/scoring.js` - scoring, report generation, and submission normalization.
+- `src/scoring.js` - public API for the modules under `src/core/` and `src/ui/`.
 - `src/landing-page-parser.js` - deterministic whole-page paste inference.
-- `src/price-input.js` - shared price normalization.
+- `src/core/price-input.js` - shared price normalization.
 - `src/demo-presets.js` - demo examples.
-- `src/card.js` - native Canvas card renderer and PNG download.
+- `src/ui/card.js` - native Canvas card renderer and PNG download.
 - `src/styles.css` - responsive app styling.
 - `tests/scoring.test.mjs` - scoring and report contract tests.
 - `tests/static-contract.test.mjs` - no-storage, no-network, static HTML contract tests.

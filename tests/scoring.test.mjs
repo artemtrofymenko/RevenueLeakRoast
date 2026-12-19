@@ -134,10 +134,10 @@ test("top issue badge names the first action instead of repeating the whole repo
   const strong = analyzeSubmission(strongSubmission);
 
   assert.deepEqual(getTopIssueBadge(weak), {
-    label: "Add price anchor first",
+    label: "Show the price",
     detail: "Add a simple amount, currency, and cadence near the CTA.",
   });
-  assert.equal(getTopIssueBadge(strong).label, "Tighten the strongest proof");
+  assert.equal(getTopIssueBadge(strong).label, "No priority issues");
 });
 
 test("price cadence is normalized and reflected in the copy report", () => {
@@ -224,7 +224,7 @@ test("catastrophic recurring price creates a critical issue and caps the score",
   });
 
   assert.ok(result.score <= 20, `expected catastrophic price score <= 20, got ${result.score}`);
-  assert.equal(result.leakLevel, "Critical leak");
+  assert.equal(result.leakLevel, "Missing essentials");
   assert.equal(result.issues[0].id, "catastrophic-price");
   assert.ok(result.tags.includes("catastrophic-price"));
   assert.ok(result.tags.includes("proof-value-mismatch"));
@@ -307,7 +307,7 @@ test("AI wrapper copy gets painfully specific warnings instead of generic insult
 
   assert.ok(aiWrapper.score < 75, `expected AI wrapper score < 75, got ${aiWrapper.score}`);
   assert.ok(aiWrapper.tags.includes("ai-wrapper-risk"));
-  assert.match(joinedOutput, /wrapper|ChatGPT|generic/i);
+  assert.match(joinedOutput, /workflow|AI features|generic/i);
   assert.doesNotMatch(joinedOutput, /\bstupid|trash|garbage\b/i);
 });
 

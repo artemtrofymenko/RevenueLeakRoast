@@ -276,13 +276,12 @@ const scenarios = [
   },
 ];
 
-test("calibration scenarios stay inside expected score bands", () => {
-  for (const scenario of scenarios) {
+for (const scenario of scenarios) {
+  test(`calibration: ${scenario.name}`, () => {
     const analysis = analyzeSubmission(scenario.input);
-
     assert.ok(
       analysis.score >= scenario.min && analysis.score <= scenario.max,
       `${scenario.name}: expected ${scenario.min}-${scenario.max}, got ${analysis.score}`,
     );
-  }
-});
+  });
+}
