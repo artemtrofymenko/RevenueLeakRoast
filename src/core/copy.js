@@ -52,6 +52,12 @@ export function scoreAudience(value, tags, issues) {
   return { points, detail: points >= 8 ? "Buyer and buying context are specific." : "Buyer context is still broad." };
 }
 
+const COPY_EDITS = {
+  Headline: "Name the outcome and the work your buyer can skip. Keep it specific to this offer.",
+  Subhead: "Explain how the product delivers on the headline. Include one concrete step.",
+  Offer: "List what the buyer gets, when it arrives and what is included in the price.",
+};
+
 export function scoreCopyText({ value, max, targetLength, genericPenaltyTag, strongTag, dimension, tags, issues }) {
   if (!value) {
     tags.push(genericPenaltyTag);
@@ -62,7 +68,7 @@ export function scoreCopyText({ value, max, targetLength, genericPenaltyTag, str
       dimension,
       evidence: "Missing field.",
       message: `${dimension} is missing.`,
-      fix: "Add the buyer, deliverable, and concrete before-after.",
+      fix: COPY_EDITS[dimension],
       scoreDelta: -max,
     });
     return { points: 0, detail: `${dimension} is missing.` };
@@ -93,8 +99,8 @@ export function scoreCopyText({ value, max, targetLength, genericPenaltyTag, str
       severity: "medium",
       dimension,
       evidence: value,
-      message: `${dimension} relies on generic category language instead of a concrete buying argument.`,
-      fix: "Add the buyer, specific workflow, and the change after paying.",
+      message: `${dimension} needs a more specific description.`,
+      fix: COPY_EDITS[dimension],
       scoreDelta: points - max,
     });
   }

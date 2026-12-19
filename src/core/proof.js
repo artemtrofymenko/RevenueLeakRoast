@@ -102,7 +102,7 @@ export function scoreProof(submission, proofEvaluation, tags, issues) {
       message: proofEvaluation.activityOnly
         ? "Activity counts alone leave the customer outcome unclear."
         : "The offer needs clearer evidence of a customer result.",
-      fix: "Use a named context, before-after, timeframe, verified usage, or quantified outcome.",
+      fix: "Add a verified customer result. Include the starting point, the change and how long it took.",
       scoreDelta: proofEvaluation.points - 14,
     });
   }
