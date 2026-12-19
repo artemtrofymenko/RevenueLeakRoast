@@ -14,8 +14,11 @@ export function evaluateProof(proof) {
     };
   }
 
-  // Zero adoption is not a success metric. A reduction to zero defects can be.
-  if (/\b(?:no|zero|0(?:[.,]0+)?)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\b/i.test(proof)) {
+  // Exclude explicit zero baselines from zero-adoption checks. A decimal
+  // fraction such as "1.0 customers" must not be read as a standalone zero.
+  const current = proof.replace(/\bfrom\s+(?:0|zero|no)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\s+to\s+(?=[1-9])/gi, "");
+  const zeroAdoption = /(?<![\w.,])(?:no|zero|0(?:[.,]0+)?)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\b/i;
+  if (zeroAdoption.test(current)) {
     return {
       points: 2,
       strength: 2,
@@ -36,7 +39,7 @@ export function evaluateProof(proof) {
   if (hasNumber) points += 4;
   points += Math.min(4, contextHits * 2);
   points += Math.min(3, outcomeHits * 2);
-  if (/\b(before|after|last|month|year|weeks?|days?|private beta)\b/i.test(proof)) points += 2;
+  if (/\b(before|after|last|months?|years?|weeks?|days?|private beta)\b/i.test(proof)) points += 2;
 
   if (activityOnly) {
     points = Math.min(points, 5);

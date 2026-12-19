@@ -42,3 +42,10 @@ test("the public share summary omits even derived price information", async () =
   const result = analyzeSubmission({ price: "234567", priceCurrency: "EUR", priceCadence: "monthly" });
   assert.doesNotMatch(buildShareText(result), /EUR|234,?567/);
 });
+
+test("an explicit zero baseline can still have a positive measured outcome", () => {
+  const growth = analyzeSubmission({ proof: "Increased from 0 customers to 500 customers in 3 months" });
+  const loss = analyzeSubmission({ proof: "Dropped from 500 customers to 0 customers last month" });
+  assert.ok(growth.tags.includes("credible-proof"));
+  assert.ok(loss.tags.includes("no-proof"));
+});

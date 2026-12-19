@@ -86,3 +86,9 @@ test("a single unmarked price is enough and a free offer can be explicit", () =>
   });
   assert.equal(inferLandingPageFields("Price: Free").price, "Free");
 });
+
+test("repeat mentions of a single normalized plan are unambiguous", () => {
+  const page = inferLandingPageFields("Price: $49/month\nPrice: USD 49.00 per month");
+  assert.deepEqual(page, { price: "49", priceCurrency: "USD", priceCadence: "monthly" });
+  assert.equal(inferLandingPageFields("$49/mo\n$49/year").price, undefined);
+});

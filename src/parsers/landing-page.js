@@ -46,6 +46,10 @@ const CADENCES = [
   ["one-time-forever", /\b(?:one[- ]?time|lifetime|forever)\b/i],
 ];
 
+function samePlan(a, b) {
+  return a.price === b.price && a.priceCurrency === b.priceCurrency && a.priceCadence === b.priceCadence;
+}
+
 function priceCandidates(line, labeled) {
   if (/^free(?: forever)?$/i.test(line)) {
     return [{ price: "Free", priceCadence: "one-time-forever" }];
@@ -72,7 +76,7 @@ function priceCandidates(line, labeled) {
     const cadence = CADENCES.find(([, pattern]) => pattern.test(after))
       ?? CADENCES.find(([, pattern]) => pattern.test(before));
     if (cadence) candidate.priceCadence = cadence[0];
-    candidates.push(candidate);
+    if (!candidates.some(item => samePlan(item, candidate))) candidates.push(candidate);
     if (candidates.length === 2) break;
   }
   return candidates;
@@ -128,7 +132,7 @@ export function inferLandingPageFields(rawText = "") {
 
   // With multiple plans the buyer must choose which one to evaluate.
   const prices = labeledPrices.length ? labeledPrices.flatMap((line) => priceCandidates(line, true)) : otherPrices;
-  if (prices.length === 1) Object.assign(inferred, prices[0]);
+  if (prices.length && prices.every(plan => samePlan(plan, prices[0]))) Object.assign(inferred, prices[0]);
 
   setIfUseful(inferred, "headline", unlabeled[0]);
   setIfUseful(inferred, "subhead", unlabeled[1]);

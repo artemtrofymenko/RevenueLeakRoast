@@ -205,6 +205,7 @@ form.querySelector('[type="submit"]').disabled = false;
 landingPaste.addEventListener("input", () => {
   const value = landingPaste.value.trim();
   results.hidden = Boolean(value && value !== appliedPaste);
+  if (!results.hidden) updateFromForm();
   status.textContent = results.hidden ? "New text. Analyze it to refresh the results." : "";
 });
 
