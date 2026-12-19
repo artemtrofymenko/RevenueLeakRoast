@@ -1,3 +1,5 @@
+import { parsePriceAmount } from "./price-input.js";
+
 const FIELD_LABELS = {
   icp: /^(icp|audience|buyer|customer|for)\s*:\s*(.+)$/i,
   headline: /^(headline|title)\s*:\s*(.+)$/i,
@@ -32,54 +34,48 @@ function setIfUseful(target, key, value) {
   }
 }
 
-function stripFieldLabel(line) {
-  for (const pattern of Object.values(FIELD_LABELS)) {
-    const match = line.match(pattern);
-    if (match) {
-      return clean(match[2]);
-    }
+const CURRENCY = "(?:USD|EUR|GBP|JPY|CNY|AUD|CAD|CHF|HKD|SGD)";
+const PREFIX = new RegExp(`(?:(?<![a-z])${CURRENCY}|[€£$])$`, "i");
+const SUFFIX = new RegExp(`^(?:${CURRENCY}(?![a-z])|[€£$])`, "i");
+const SYMBOLS = { "€": "EUR", "£": "GBP", "$": "USD" };
+const CADENCES = [
+  ["weekly", /\b(?:wk|week|weekly)\b/i],
+  ["monthly", /\b(?:mo|month|monthly)\b/i],
+  ["quarterly", /\b(?:qtr|quarter|quarterly)\b/i],
+  ["yearly", /\b(?:yr|year|yearly|annual|annually)\b/i],
+  ["one-time-forever", /\b(?:one[- ]?time|lifetime|forever)\b/i],
+];
+
+function priceCandidates(line, labeled) {
+  if (/^free(?: forever)?$/i.test(line)) {
+    return [{ price: "Free", priceCadence: "one-time-forever" }];
   }
+  if (!labeled && /^(?:save[ds]?|earn(?:s|ed)?|used by|reduce[ds]?|increased?)\b/i.test(line)) return [];
+  if (/\d\s*[-\u2013\u2014]\s*\d/.test(line)) return [];
 
-  return line;
-}
+  const candidates = [];
+  for (const match of line.matchAll(/\d+(?:[.,]\d+| \d{3}(?!\d))*/g)) {
+    // Look only at the number's immediate context, even on a very long line.
+    const end = match.index + match[0].length;
+    const before = line.slice(Math.max(0, match.index - 16), match.index).trimEnd();
+    const after = line.slice(end, end + 48).trimStart();
+    const token = after.match(SUFFIX)?.[0] ?? before.match(PREFIX)?.[0];
+    const perPeriod = /^(?:\/|per\s+)(?:wk|week|mo|month|quarter|yr|year)\b/i.test(after);
+    const bareAmount = labeled && !before && !/^(?:%|[- ]?(?:days?|hours?|weeks?|months?|years?)\b)/i.test(after);
+    if (!token && !perPeriod && !bareAmount) continue;
+    if (/[-−]$/.test(before) || /^%/.test(after)) continue;
 
-function inferCurrency(priceLine) {
-  if (/\bEUR\b|\u20ac/i.test(priceLine)) return "EUR";
-  if (/\bGBP\b|\u00a3/i.test(priceLine)) return "GBP";
-  if (/\bUSD\b|\$/i.test(priceLine)) return "USD";
-  return "";
-}
-
-function inferCadence(priceLine) {
-  if (/\bfree\b/i.test(priceLine)) return "one-time-forever";
-  if (/\b(week|weekly)\b/i.test(priceLine)) return "weekly";
-  if (/\b(month|monthly)\b/i.test(priceLine)) return "monthly";
-  if (/\b(quarter|quarterly)\b/i.test(priceLine)) return "quarterly";
-  if (/\b(year|yearly|annual)\b/i.test(priceLine)) return "yearly";
-  if (/\b(one[- ]?time|lifetime|forever)\b/i.test(priceLine)) return "one-time-forever";
-  return "";
-}
-
-function inferPrice(inferred, priceLine) {
-  if (!priceLine || inferred.price) {
-    return;
+    const amount = parsePriceAmount(match[0]);
+    if (!Number.isFinite(amount)) continue;
+    const candidate = { price: String(amount) };
+    if (token) candidate.priceCurrency = SYMBOLS[token] ?? token.toUpperCase();
+    const cadence = CADENCES.find(([, pattern]) => pattern.test(after))
+      ?? CADENCES.find(([, pattern]) => pattern.test(before));
+    if (cadence) candidate.priceCadence = cadence[0];
+    candidates.push(candidate);
+    if (candidates.length === 2) break;
   }
-
-  if (/\bfree\b/i.test(priceLine)) {
-    inferred.price = "Free";
-  } else {
-    const amount = priceLine.replace(/\s+/g, "").match(/\d+(?:[.,]\d+)?/);
-    if (!amount) {
-      return;
-    }
-    inferred.price = amount[0].replace(/,/g, "");
-  }
-
-  const currency = inferCurrency(priceLine);
-  const cadence = inferCadence(priceLine);
-
-  if (currency) inferred.priceCurrency = currency;
-  if (cadence) inferred.priceCadence = cadence;
+  return candidates;
 }
 
 function inferIcp(inferred) {
@@ -95,58 +91,44 @@ function inferIcp(inferred) {
   }
 }
 
-function applyLabeledLine(inferred, line) {
-  for (const [key, pattern] of Object.entries(FIELD_LABELS)) {
-    const match = line.match(pattern);
-
-    if (!match) {
-      continue;
-    }
-
-    if (key === "price") {
-      inferPrice(inferred, match[2]);
-    } else {
-      setIfUseful(inferred, key, match[2]);
-    }
-
-    return true;
-  }
-
-  return false;
-}
-
 export function inferLandingPageFields(rawText = "") {
   const inferred = {};
   const lines = normalizeLines(rawText);
   const unlabeled = [];
+  const labeledPrices = [];
+  const otherPrices = [];
 
+  // Reserve explicit labels before trying to classify free-form content.
+  const unmarked = [];
   for (const line of lines) {
-    if (applyLabeledLine(inferred, line)) {
-      continue;
+    const key = Object.keys(FIELD_LABELS).find((name) => FIELD_LABELS[name].test(line));
+    if (key) {
+      const value = clean(line.match(FIELD_LABELS[key])[2]);
+      if (key === "price") labeledPrices.push(value);
+      else setIfUseful(inferred, key, value);
+    } else {
+      unmarked.push(line);
     }
-
-    if (/\d/.test(line) && (/[\u20ac\u00a3$]/.test(line) || /\b(usd|eur|gbp|free|month|year|week|one[- ]?time)\b/i.test(line))) {
-      inferPrice(inferred, line);
-      continue;
-    }
-
-    if (!inferred.cta && CTA_START.test(line) && line.length <= 76) {
-      inferred.cta = stripFieldLabel(line);
-      continue;
-    }
-
-    if (!inferred.proof && /\d/.test(line) && PROOF_SIGNAL.test(line)) {
-      inferred.proof = stripFieldLabel(line);
-      continue;
-    }
-
-    if (!inferred.objection && OBJECTION_SIGNAL.test(line)) {
-      inferred.objection = stripFieldLabel(line);
-      continue;
-    }
-
-    unlabeled.push(line);
   }
+
+  for (const line of unmarked) {
+    const prices = priceCandidates(line, false);
+    if (prices.length) {
+      otherPrices.push(...prices);
+    } else if (CTA_START.test(line) && line.length <= 76) {
+      setIfUseful(inferred, "cta", line);
+    } else if (/\d/.test(line) && PROOF_SIGNAL.test(line)) {
+      setIfUseful(inferred, "proof", line);
+    } else if (OBJECTION_SIGNAL.test(line)) {
+      setIfUseful(inferred, "objection", line);
+    } else {
+      unlabeled.push(line);
+    }
+  }
+
+  // With multiple plans the buyer must choose which one to evaluate.
+  const prices = labeledPrices.length ? labeledPrices.flatMap((line) => priceCandidates(line, true)) : otherPrices;
+  if (prices.length === 1) Object.assign(inferred, prices[0]);
 
   setIfUseful(inferred, "headline", unlabeled[0]);
   setIfUseful(inferred, "subhead", unlabeled[1]);

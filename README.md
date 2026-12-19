@@ -23,7 +23,7 @@ Paste-only browser MVP for finding weak spots in offer, pricing, CTA, proof, and
 - `src/app.js` - UI state, demo presets, and button handlers.
 - `src/scoring.js` - scoring, report generation, and submission normalization.
 - `src/landing-page-parser.js` - deterministic whole-page paste inference.
-- `src/phrase-bank.js` - curated leak bullets and roast one-liners.
+- `src/price-input.js` - shared price normalization.
 - `src/demo-presets.js` - demo examples.
 - `src/card.js` - native Canvas card renderer and PNG download.
 - `src/styles.css` - responsive app styling.
@@ -33,7 +33,7 @@ Paste-only browser MVP for finding weak spots in offer, pricing, CTA, proof, and
 ### Run Tests
 
 ```powershell
-node --test tests/scoring.test.mjs tests/static-contract.test.mjs
+node --test
 ```
 
 ### Local Preview
@@ -41,7 +41,7 @@ node --test tests/scoring.test.mjs tests/static-contract.test.mjs
 Use any static server from this folder. Do not install a package just to preview.
 
 ```powershell
-python -m http.server 4177
+python -m http.server 4177 --bind 127.0.0.1
 ```
 
 Then open:

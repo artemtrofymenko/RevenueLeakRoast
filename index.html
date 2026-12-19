@@ -3,17 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
     <title>Revenue Leak Roast</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./src/styles.css">
   </head>
   <body>
+    <noscript>Enable JavaScript to analyze copy locally. Form submission is disabled.</noscript>
     <main class="app-shell diagnostic-workspace">
       <header class="workspace-header" data-workspace-header>
         <div class="brand-block">
-          <p class="eyebrow">Painfully specific offer teardown</p>
+          <p class="eyebrow">English copy checklist</p>
           <h1 id="form-title">Revenue Leak Roast</h1>
-          <p class="hero-line">Paste the offer. See the leak. Fix before ads.</p>
+          <p class="hero-line">Check your offer before buying ads.</p>
         </div>
         <div class="trust-strip" aria-label="Privacy and scope">
           <span>No storage</span>
@@ -51,15 +53,16 @@
         <div class="whole-page-paste" data-whole-page-paste>
           <label>
             Paste whole landing page
-            <textarea id="landingPaste" name="landingPaste" rows="5" placeholder="Paste a hero section, pricing block, proof line, CTA, or messy offer notes. This stays in page memory only."></textarea>
+            <textarea autocomplete="off" id="landingPaste" name="landingPaste" rows="5" placeholder="Paste a hero section, pricing block, proof line, CTA, or messy offer notes. This stays in page memory only."></textarea>
           </label>
           <div class="action-row">
             <button type="button" id="inferButton" class="secondary-action">Infer fields</button>
-            <span class="fine-print">Fills the editable fields below when it can spot useful parts.</span>
+            <span class="fine-print">Check the inferred fields before using the report.</span>
           </div>
         </div>
 
-        <form id="roastForm" class="roast-form">
+        <p id="status" role="status" class="fine-print"></p>
+        <form id="roastForm" method="dialog" autocomplete="off" class="roast-form">
           <fieldset class="field-group">
             <legend>Audience</legend>
             <label>
@@ -154,13 +157,13 @@
           </fieldset>
 
           <div class="action-row">
-            <button type="submit" class="primary-action">Analyze offer</button>
-            <span class="fine-print">Pasted text stays in this page state.</span>
+            <button type="submit" disabled class="primary-action">Analyze offer</button>
+            <span class="fine-print">Higher scores mean clearer copy. This checklist cannot predict sales.</span>
           </div>
         </form>
       </section>
 
-      <section class="result-panel tool-panel" aria-live="polite" data-result-panel>
+      <section class="result-panel tool-panel" data-result-panel>
         <div class="result-sticky">
           <div class="score-strip" data-score-summary>
             <div>
@@ -204,7 +207,7 @@
             <section class="result-block">
               <div class="block-heading">
                 <p class="eyebrow">Top leaks</p>
-                <span>3</span>
+
               </div>
               <ol id="bulletList" class="bullet-list" data-leak-list>
                 <li>Fill in the fields on the left.</li>
@@ -216,7 +219,7 @@
             <section class="result-block fix-box">
               <div class="block-heading">
                 <p class="eyebrow">Practical fixes</p>
-                <span>3</span>
+
               </div>
               <ol id="fixList" class="fix-list" data-fix-list>
                 <li>Your fixes will appear after the roast.</li>
@@ -228,7 +231,7 @@
 
           <section class="result-block rewrite-block" data-rewrite-suggestions>
             <div class="block-heading">
-              <p class="eyebrow">Rewrite suggestions</p>
+              <p class="eyebrow">Editing checklist</p>
               <span>4</span>
             </div>
             <ul id="rewriteSuggestionsList" class="rewrite-suggestions-list">
@@ -239,17 +242,7 @@
             </ul>
           </section>
 
-          <div class="paid-offer" data-paid-offer>
-            <div>
-              <p class="eyebrow">Next step after a painful score</p>
-              <strong>Get the 49 EUR teardown</strong>
-              <p>1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, and 1 polished share card from pasted text only.</p>
-            </div>
-            <div class="paid-actions">
-              <button type="button" id="packButton" class="pack-action" data-pack-request>Copy pack request</button>
-              <button type="button" id="copyButton" class="secondary-action">Copy report</button>
-            </div>
-          </div>
+          <button type="button" id="copyButton" class="secondary-action">Copy report</button>
 
           <details class="share-card" data-share-card>
             <summary>Share card and export tools</summary>

@@ -173,8 +173,7 @@ h2 {
 .panel-heading,
 .score-strip,
 .block-heading,
-.action-row,
-.paid-offer {
+.action-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -497,59 +496,6 @@ label {
   white-space: nowrap;
 }
 
-.paid-offer {
-  align-items: flex-start;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--ink);
-  color: #ffffff;
-  padding: 14px;
-}
-
-.paid-offer .eyebrow {
-  color: var(--acid);
-}
-
-.paid-offer strong {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 22px;
-  line-height: 1.08;
-}
-
-.paid-offer p:last-child {
-  max-width: 620px;
-  margin: 0;
-  color: #d8dde5;
-  line-height: 1.4;
-}
-
-.paid-offer .secondary-action {
-  border-color: var(--acid);
-  background: var(--acid);
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.paid-actions {
-  display: grid;
-  gap: 8px;
-  min-width: 190px;
-}
-
-.pack-action {
-  border-color: var(--acid);
-  background: var(--acid);
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.paid-actions .secondary-action {
-  border-color: #ffffff;
-  background: transparent;
-  color: #ffffff;
-}
-
 .share-card {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -605,8 +551,7 @@ canvas {
   .workspace-header,
   .panel-heading,
   .quick-start,
-  .score-strip,
-  .paid-offer {
+  .score-strip {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -645,9 +590,9 @@ canvas {
     grid-template-columns: 1fr;
   }
 
-  .paid-actions,
-  .paid-offer .secondary-action,
-  .pack-action {
+  .result-actions button {
     width: 100%;
   }
 }
+
+[hidden] { display: none !important; }

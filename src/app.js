@@ -1,5 +1,5 @@
 import { inferLandingPageFields } from "./landing-page-parser.js";
-import { FIELD_KEYS, analyzeSubmission, buildCopyReport, buildPackRequest, getTopIssueBadge } from "./scoring.js";
+import { FIELD_KEYS, analyzeSubmission, buildCopyReport, buildShareText, getTopIssueBadge } from "./scoring.js";
 import { downloadCanvas, renderCard } from "./card.js";
 import { DEMO_PRESETS } from "./demo-presets.js";
 
@@ -18,7 +18,10 @@ const demoSelect = document.querySelector("#demoSelect");
 const landingPaste = document.querySelector("#landingPaste");
 const inferButton = document.querySelector("#inferButton");
 const copyButton = document.querySelector("#copyButton");
-const packButton = document.querySelector("#packButton");
+const status = document.querySelector("#status");
+const results = document.querySelector("[data-result-panel]");
+let appliedPaste = "";
+let edited = false;
 const downloadButton = document.querySelector("#downloadButton");
 const shareButton = document.querySelector("#shareButton");
 
@@ -116,10 +119,11 @@ function createCopyButton(text, kind) {
 
 function updateResult(analysis) {
   currentAnalysis = analysis;
+  results.hidden = false;
   const topIssue = getTopIssueBadge(analysis);
 
   scoreValue.textContent = String(analysis.score);
-  leakLevel.textContent = `${analysis.leakLevel} - ${analysis.estimatedLeak}`;
+  leakLevel.textContent = analysis.leakLevel;
   topIssueBadge.textContent = topIssue.label;
   topIssueBadge.title = topIssue.detail;
   roastText.textContent = analysis.roast;
@@ -152,6 +156,9 @@ function resetFormValues() {
 
 function loadDemo(index = 0) {
   const preset = DEMO_PRESETS[index] ?? DEMO_PRESETS[0];
+  landingPaste.value = appliedPaste = "";
+  edited = false;
+  status.textContent = "";
   setFormValues(preset.values);
   demoSelect.value = String(DEMO_PRESETS.indexOf(preset));
   updateResult(analyzeSubmission(preset.values));
@@ -160,6 +167,7 @@ function loadDemo(index = 0) {
 
 function mountDemoOptions() {
   demoSelect.replaceChildren(
+    new Option("Custom offer", ""),
     ...DEMO_PRESETS.map((preset, index) => {
       const option = document.createElement("option");
       option.value = String(index);
@@ -169,34 +177,53 @@ function mountDemoOptions() {
   );
 }
 
+function applyPaste() {
+  const text = landingPaste.value.trim();
+  if (!text || text === appliedPaste) {
+    status.textContent = text ? "These fields are already applied." : "Paste text first. Your fields are unchanged.";
+    return;
+  }
+  if (edited && !window.confirm("Replace your edited fields with this new text?")) return;
+  const inferred = inferLandingPageFields(text);
+  resetFormValues();
+  setFormValues(inferred);
+  appliedPaste = text;
+  edited = false;
+  demoSelect.value = "";
+  updateFromForm();
+  status.textContent = "Review the inferred fields, especially offer type, price, currency and billing period.";
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (landingPaste.value.trim() && landingPaste.value.trim() !== appliedPaste) return applyPaste();
   updateFromForm();
-  setAppState("analyzed");
+  status.textContent = `Offer analyzed. Score ${currentAnalysis.score} out of 100.`;
+});
+form.querySelector('[type="submit"]').disabled = false;
+
+landingPaste.addEventListener("input", () => {
+  const value = landingPaste.value.trim();
+  results.hidden = Boolean(value && value !== appliedPaste);
+  status.textContent = results.hidden ? "New text. Analyze it to refresh the results." : "";
 });
 
-form.addEventListener("input", updateFromForm);
-form.addEventListener("change", updateFromForm);
+form.addEventListener("input", () => {
+  edited = true;
+  demoSelect.value = "";
+  if (!results.hidden) updateFromForm();
+});
 
 demoSelect.addEventListener("change", () => {
+  if (!demoSelect.value) return;
+  if ((edited || landingPaste.value.trim()) && !window.confirm("Replace the current text with this example?")) {
+    demoSelect.value = "";
+    return;
+  }
   loadDemo(Number(demoSelect.value));
 });
 
-inferButton.addEventListener("click", () => {
-  const inferred = inferLandingPageFields(landingPaste.value);
-  resetFormValues();
-  setFormValues(inferred);
-  updateFromForm();
-  setAppState("inferred");
-});
-
-function buildShareText(analysis) {
-  return [
-    `My Revenue Leak Score: ${analysis.score}/100`,
-    analysis.roast,
-    "Fix the leaks before you buy ads.",
-  ].join("\n");
-}
+inferButton.addEventListener("click", applyPaste);
 
 copyButton.addEventListener("click", async () => {
   copyReport.select();
@@ -214,26 +241,6 @@ copyButton.addEventListener("click", async () => {
       setAppState("analyzed");
     }
   }, 1200);
-});
-
-packButton.addEventListener("click", async () => {
-  const packRequest = buildPackRequest(currentAnalysis);
-  try {
-    await navigator.clipboard.writeText(packRequest);
-    packButton.textContent = "Pack request copied";
-    setAppState("pack-copied");
-  } catch {
-    copyReport.value = packRequest;
-    copyReport.select();
-    packButton.textContent = "Selected request";
-    setAppState("pack-selected");
-  }
-  setTimeout(() => {
-    packButton.textContent = "Copy pack request";
-    if (document.documentElement.dataset.appState === "pack-copied" || document.documentElement.dataset.appState === "pack-selected") {
-      setAppState("analyzed");
-    }
-  }, 1400);
 });
 
 downloadButton.addEventListener("click", () => {

@@ -1,4 +1,4 @@
-import { PHRASE_BANK, selectPhrases } from "./phrase-bank.js";
+import { parsePriceAmount } from "./price-input.js";
 
 export const FIELD_KEYS = [
   "icp",
@@ -355,23 +355,6 @@ function hasConcreteNumber(value) {
   return /\b\d+([.,]\d+)?\b/.test(value);
 }
 
-function parsePriceAmount(value) {
-  const lower = value.toLowerCase();
-
-  if (/\bfree\b/.test(lower)) {
-    return 0;
-  }
-
-  const compact = value.replace(/\s+/g, "");
-  const match = compact.match(/\d+(?:[.,]\d+)?/);
-
-  if (!match) {
-    return Number.NaN;
-  }
-
-  return Number(match[0].replace(/,/g, ""));
-}
-
 function getMonthlyEquivalent(price, currency, cadence) {
   const amount = parsePriceAmount(price);
   const exchangeRate = EUR_EXCHANGE_APPROXIMATION[currency] ?? 1;
@@ -558,6 +541,18 @@ function evaluateProof(proof) {
     };
   }
 
+  // Zero adoption is not a success metric. A reduction to zero defects can be.
+  if (/\b(?:no|zero|0(?:[.,]0+)?)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\b/i.test(proof)) {
+    return {
+      points: 2,
+      strength: 2,
+      tag: "no-proof",
+      detail: "No positive adoption or sales outcome is established.",
+      activityOnly: false,
+      outcomeBacked: false,
+    };
+  }
+
   const hasNumber = hasConcreteNumber(proof);
   const contextHits = countPhraseHits(proof, PROOF_CONTEXT_PHRASES);
   const outcomeHits = countPhraseHits(proof, OUTCOME_PHRASES);
@@ -656,6 +651,7 @@ function scorePrice(submission, proofEvaluation, tags, issues) {
   }
 
   const amount = parsePriceAmount(submission.price);
+  const oneTimeEur = amount * (EUR_EXCHANGE_APPROXIMATION[submission.priceCurrency] ?? 1);
   const context = getPriceContext(submission.offerType);
   const offerTypeLabel = OFFER_TYPE_LABELS[submission.offerType] ?? OFFER_TYPE_LABELS[DEFAULT_OFFER_TYPE];
 
@@ -827,7 +823,7 @@ function scorePrice(submission, proofEvaluation, tags, issues) {
     };
   }
 
-  if (!recurring && amount >= context.oneTimeCatastrophic && !proofIsEnoughForHighTicket) {
+  if (!recurring && oneTimeEur >= context.oneTimeCatastrophic && !proofIsEnoughForHighTicket) {
     tags.push("catastrophic-price", "price-value-mismatch", "proof-value-mismatch");
     addIssue(issues, {
       id: "catastrophic-price",
@@ -843,7 +839,7 @@ function scorePrice(submission, proofEvaluation, tags, issues) {
     return { points: 0, detail: `Catastrophic one-time price for ${offerTypeLabel}.` };
   }
 
-  if (!recurring && amount >= context.oneTimeHigh && !proofIsEnoughForHighTicket) {
+  if (!recurring && oneTimeEur >= context.oneTimeHigh && !proofIsEnoughForHighTicket) {
     tags.push("price-value-mismatch");
     addIssue(issues, {
       id: "price-value-mismatch",
@@ -859,7 +855,7 @@ function scorePrice(submission, proofEvaluation, tags, issues) {
     return { points: 6, detail: `High one-time ${offerTypeLabel} price needs stronger proof.` };
   }
 
-  if (!recurring && amount >= context.oneTimeHigh && proofIsEnoughForHighTicket) {
+  if (!recurring && oneTimeEur >= context.oneTimeHigh && proofIsEnoughForHighTicket) {
     tags.push("has-price");
     return { points: 12, detail: `High one-time ${offerTypeLabel} price is supported by proof.` };
   }
@@ -1004,7 +1000,7 @@ function evaluateTone(submission, tags, issues) {
 }
 
 function hasAiWrapperRisk(submission) {
-  const text = Object.values(submission).join(" ");
+  const text = [submission.headline, submission.subhead, submission.offer].join(" ");
   return hasPhrase(text, AI_WRAPPER_PHRASES);
 }
 
@@ -1031,20 +1027,6 @@ function formatBreakdownLine(item) {
   return `${item.label}: ${sign}${item.points}${max} - ${item.detail}`;
 }
 
-function getSnippet(value, fallback, maxLength = 72) {
-  const normalized = String(value || fallback).replace(/\s+/g, " ").trim();
-
-  if (normalized.length <= maxLength) {
-    return normalized;
-  }
-
-  return `${normalized.slice(0, maxLength - 1).trim()}...`;
-}
-
-function getIssueSet(issues) {
-  return new Set(issues.map((issue) => issue.id));
-}
-
 const TOP_ISSUE_LABELS = {
   "missing-price": "Add price anchor first",
   "price-value-mismatch": "Fix price proof first",
@@ -1062,46 +1044,35 @@ const TOP_ISSUE_LABELS = {
   "hostile-tone": "Roast the leak, not buyer",
 };
 
-function buildRewriteSuggestions(submission, issues) {
-  const issueIds = getIssueSet(issues);
-  const buyer = getSnippet(submission.icp, "your exact buyer", 68);
-  const offer = getSnippet(submission.offer, "the paid deliverable", 70);
-  const offerType = OFFER_TYPE_LABELS[submission.offerType] ?? OFFER_TYPE_LABELS[DEFAULT_OFFER_TYPE];
-  const price = formatPriceSummary(submission) || "the visible price";
-  const headlineText = issueIds.has("ai-wrapper-risk")
-    ? `Try: "${buyer}: turn messy marketing inputs into publish-ready copy with a workflow ChatGPT alone does not provide."`
-    : `Try: "${buyer}: fix the buying leak before warm prospects bounce." Keep the mechanism visible, not just the category.`;
-  const ctaText = issueIds.has("weak-cta")
-    ? `Try: "Get my ${offerType.toLowerCase()} teardown" with helper text: "No upload, no account, result in 60 seconds."`
-    : `Try: "Get the ${offerType.toLowerCase()} teardown" plus one line saying what happens next.`;
-  const proofText = issueIds.has("proof-value-mismatch") || issueIds.has("activity-proof") || issueIds.has("no-proof")
-    ? `Try: "Used by ${buyer} to turn ${offer} into a clearer buyer argument before launch." Then add the strongest number you can defend.`
-    : `Try: "Before ${offer}, buyers stalled. After the teardown, the next click and objection became obvious."`;
-  const priceText = issueIds.has("catastrophic-price") || issueIds.has("price-value-mismatch")
-    ? `Try: "This costs ${price} because unclear positioning burns budget faster than one focused teardown."`
-    : `Try: "For ${price}, get the leak, the rewrite angle, and the next CTA to test before buying traffic."`;
+const CTA_GUIDANCE = {
+  "saas-subscription": "Tell readers whether the next step starts a trial, opens a demo or creates an account.",
+  "one-time-service": "Say what the customer can book or request and when you will reply.",
+  "local-service": "Name the service and let customers check a time or request a quote.",
+  "ecommerce-product": "Use the product name and tell shoppers whether they choose options or add it to the cart.",
+  "free-lead-magnet": "Name the resource and say how the reader will receive it.",
+  "enterprise-sales-led": "State who joins the call and what the buyer will see.",
+  "agency-sprint": "Tell the buyer what to bring to the first call and what they will leave with.",
+  "course-coaching": "Make the next step clear, such as viewing the syllabus or reserving a seat.",
+  "browser-tool": "Say which browser is supported and what happens after installation.",
+};
 
+function buildRewriteSuggestions(submission, issues) {
+  const has = (id) => issues.some((issue) => issue.id === id);
   return [
-    {
-      label: "Headline formula",
-      text: headlineText,
-    },
-    {
-      label: "CTA formula",
-      text: ctaText,
-    },
-    {
-      label: "Proof upgrade",
-      text: proofText,
-    },
-    {
-      label: "Price objection",
-      text: priceText,
-    },
+    { label: "Headline", text: has("ai-wrapper-risk")
+      ? "Name the input, the workflow and the decision your customer can make afterward."
+      : "Describe one outcome in the words your buyer would use." },
+    { label: "CTA", text: CTA_GUIDANCE[submission.offerType] },
+    { label: "Proof", text: has("no-proof") || has("activity-proof")
+      ? "If you have a verified customer result, add the starting point, change and timeframe."
+      : "Check that the evidence supports this specific offer and that you have permission to publish it." },
+    { label: "Price", text: has("missing-price")
+      ? "State the price or explain how to get a quote."
+      : "Check the billing period, scope and any extra fees next to the price." },
   ];
 }
 
-export function analyzeSubmission(rawSubmission = {}, phraseBank = PHRASE_BANK) {
+export function analyzeSubmission(rawSubmission = {}) {
   const submission = normalizeSubmission(rawSubmission);
   const tags = [];
   const issues = [];
@@ -1183,10 +1154,10 @@ export function analyzeSubmission(rawSubmission = {}, phraseBank = PHRASE_BANK) 
   }
 
   const orderedTags = unique([...sortedIssues.map((issue) => issue.tag), ...tags]);
-  const phrases = selectPhrases(orderedTags, phraseBank, 3);
-  const roast = phrases[0]?.roast ?? "The page is not broken. It is just avoiding the hard sale.";
-  const bullets = phrases.map((phrase) => phrase.bullet);
-  const fixes = phrases.map((phrase) => phrase.fix);
+  const priorities = sortedIssues.slice(0, 3);
+  const roast = priorities[0]?.message ?? "No priority issues detected. Check the copy with buyers.";
+  const bullets = priorities.map((issue) => issue.message);
+  const fixes = priorities.map((issue) => issue.fix);
   const rewriteSuggestions = buildRewriteSuggestions(submission, sortedIssues);
 
   return {
@@ -1195,7 +1166,6 @@ export function analyzeSubmission(rawSubmission = {}, phraseBank = PHRASE_BANK) 
     rawScore,
     scoreCeiling,
     leakLevel: getLeakLevel(cappedScore),
-    estimatedLeak: estimateLeak(cappedScore),
     tags: orderedTags,
     issues: sortedIssues,
     scoreBreakdown,
@@ -1212,13 +1182,6 @@ export function getLeakLevel(score) {
   if (score >= 60) return "Medium leak";
   if (score >= 40) return "High leak";
   return "Critical leak";
-}
-
-export function estimateLeak(score) {
-  if (score >= 85) return "Probably leaking 5-10% of warm buyers";
-  if (score >= 65) return "Probably leaking 10-25% of warm buyers";
-  if (score >= 40) return "Probably leaking 25-50% of warm buyers";
-  return "Probably leaking more than half of warm buyers";
 }
 
 export function formatPriceSummary(submission = {}) {
@@ -1253,7 +1216,7 @@ export function buildCopyReport(analysis) {
 
   return [
     `Revenue Leak Score: ${analysis.score}/100 (${analysis.leakLevel})`,
-    `Estimated leak: ${analysis.estimatedLeak}`,
+    "Higher scores mean clearer copy. English-language rules cannot predict sales.",
     `Offer type: ${offerType}`,
     `Price: ${price}`,
     "",
@@ -1263,27 +1226,18 @@ export function buildCopyReport(analysis) {
     `Roast: ${analysis.roast}`,
     "",
     "Top leaks:",
-    bullets,
+    bullets || "No priority issues detected.",
     "",
     "Practical fixes:",
-    fixes,
+    fixes || "Check the offer with buyers.",
     "",
     "Rewrite suggestions:",
     rewrites,
-    "",
-    "Paid offer:",
-    "Revenue Leak Pack - 49 EUR one-off. Includes a 1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, 1 polished share card, and delivery from pasted text only. No file upload required.",
   ].join("\n");
 }
 
-export function buildPackRequest(analysis) {
-  return [
-    "I want the 49 EUR Revenue Leak Pack.",
-    "Please send the manual checkout for the 1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, and 1 polished share card.",
-    "Fulfillment: pasted text only. No upload, no account, no call.",
-    "",
-    buildCopyReport(analysis),
-  ].join("\n");
+export function buildShareText({ score, roast }) {
+  return [`Revenue Leak Roast: ${score}/100`, roast].join("\n");
 }
 
 export function getTopIssueBadge(analysis = {}) {

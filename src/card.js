@@ -1,120 +1,123 @@
-const CARD_WIDTH = 1080;
-const CARD_HEIGHT = 1350;
+const WIDTH = 1080;
+const HEIGHT = 1350;
+const INK = "#152331";
+const TEAL = "#007a68";
+const MINT = "#9cebcf";
+const PAPER = "#fafbf8";
+const MUTED = "#50626e";
+const GUTTER = 72;
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 6) {
-  const words = String(text).split(/\s+/);
-  const lines = [];
-  let line = "";
+function font(ctx, size, weight = 400) {
+  ctx.font = `${weight} ${size}px Arial, sans-serif`;
+}
 
-  for (const word of words) {
-    const testLine = line ? `${line} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = testLine;
+function label(ctx, text, x, y, color, size, weight = 400, maxWidth) {
+  font(ctx, size, weight);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y, maxWidth ?? WIDTH - GUTTER - x);
+}
+
+function bar(ctx, x, y, width, height, fraction, track, color) {
+  ctx.fillStyle = track;
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width * Math.max(0, Math.min(1, fraction)), height);
+}
+
+// Each suggestion has its own two-line slot. Measure in the actual typeface
+// and shrink only when the guidance would otherwise need a third line.
+function drawSuggestion(ctx, text, index) {
+  const y = 924 + index * 101;
+  label(ctx, `0${index + 1}`, GUTTER, y, TEAL, 24, 700);
+  const x = GUTTER + 60;
+  const width = WIDTH - GUTTER - x;
+  const words = text.trim().split(/\s+/);
+  for (let size = 27; size >= 21; size -= 2) {
+    font(ctx, size);
+    let split = 1;
+    while (split < words.length && ctx.measureText(words.slice(0, split + 1).join(" ")).width <= width) {
+      split++;
     }
-
-    if (lines.length === maxLines) {
-      break;
-    }
+    const second = words.slice(split).join(" ");
+    if (size > 21 && ctx.measureText(second).width > width) continue;
+    label(ctx, words.slice(0, split).join(" "), x, y, INK, size);
+    if (second) label(ctx, second, x, y + 34, INK, size);
+    return;
   }
+}
 
-  if (line && lines.length < maxLines) {
-    lines.push(line);
+function drawHeader(ctx, score, before) {
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, WIDTH, 423);
+  label(ctx, "Revenue Leak Roast", GUTTER, 93, PAPER, 40, 700);
+  label(ctx, "OFFER CLARITY", 801, 89, MINT, 23, 700);
+  ctx.fillStyle = "#38505a";
+  ctx.fillRect(GUTTER, 134, WIDTH - 2 * GUTTER, 2);
+
+  const number = String(score);
+  label(ctx, number, GUTTER, 319, MINT, 174, 700);
+  // Measure before switching the font for the denominator.
+  const denominatorX = GUTTER + ctx.measureText(number).width + 14;
+  label(ctx, "/100", denominatorX, 315, PAPER, 48, 700);
+
+  if (Number.isFinite(before)) {
+    const delta = score - before;
+    label(ctx, `Previous score  ${before}/100`, 610, 245, PAPER, 29);
+    label(ctx, `${delta > 0 ? "+" : ""}${delta} ${Math.abs(delta) === 1 ? "point" : "points"}`, 610, 309, MINT, 46, 700);
+  } else {
+    label(ctx, "Copy checklist", 610, 245, PAPER, 39, 700);
+    label(ctx, "Higher scores mean clearer copy.", 610, 300, MINT, 25);
   }
+  bar(ctx, GUTTER, 366, WIDTH - 2 * GUTTER, 11, score / 100, "#38505a", MINT);
+}
 
-  lines.forEach((lineText, index) => {
-    ctx.fillText(lineText, x, y + index * lineHeight);
+function drawBreakdown(ctx, analysis) {
+  const rows = analysis.scoreBreakdown.filter(row => row.max > 0);
+  const adjustment = analysis.score - rows.reduce((total, row) => total + row.points, 0);
+  label(ctx, "Score breakdown", GUTTER, 504, INK, 36, 700);
+  if (adjustment) label(ctx, `Adjustments  ${adjustment} pts`, 705, 500, MUTED, 24);
+  const perColumn = Math.ceil(rows.length / 2);
+  rows.forEach((row, i) => {
+    const x = i < perColumn ? GUTTER : 573;
+    const y = 566 + (i % perColumn) * Math.min(51, 250 / perColumn);
+    label(ctx, row.label, x, y, MUTED, 25, 400, 183);
+    bar(ctx, x + 191, y - 12, 151, 9, row.points / row.max, "#dce9e4", TEAL);
+    label(ctx, `${row.points}/${row.max}`, x + 364, y, INK, 24, 700, 71);
   });
-
-  return y + lines.length * lineHeight;
 }
 
-function drawRoundRect(ctx, x, y, width, height, radius) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, radius);
-  ctx.fill();
-}
-
-export function renderCard(canvas, analysis) {
+export function renderCard(canvas, analysis, baseline = null) {
+  // Canvas pixels set the PNG dimensions. CSS handles the on-screen preview.
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = CARD_WIDTH * ratio;
-  canvas.height = CARD_HEIGHT * ratio;
-  canvas.style.aspectRatio = `${CARD_WIDTH} / ${CARD_HEIGHT}`;
-  ctx.scale(ratio, ratio);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawHeader(ctx, analysis.score, baseline?.score);
+  drawBreakdown(ctx, analysis);
 
-  ctx.fillStyle = "#f7f5ef";
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  // Only public checklist guidance belongs here. Never draw submitted copy,
+  // issue evidence, rewrite examples or the full report on a shareable image.
+  const fixes = analysis.fixes.slice(0, Math.min(3, analysis.issues.length));
+  label(ctx, fixes.length ? "Suggested edits" : "Review complete", GUTTER, 865, INK, 36, 700);
+  if (fixes.length) {
+    fixes.forEach((text, index) => drawSuggestion(ctx, text, index));
+  } else {
+    label(ctx, "The checklist found no issues.", GUTTER, 940, TEAL, 34, 700);
+    label(ctx, "Ask a potential buyer what they expect after clicking.", GUTTER, 1000, MUTED, 30);
+  }
 
-  ctx.fillStyle = "#161616";
-  drawRoundRect(ctx, 64, 64, CARD_WIDTH - 128, CARD_HEIGHT - 128, 8);
-
-  ctx.fillStyle = "#f7f5ef";
-  ctx.font = "700 38px Arial, sans-serif";
-  ctx.fillText("Revenue Leak Roast", 104, 132);
-
-  ctx.fillStyle = "#d7ff5f";
-  ctx.font = "700 26px Arial, sans-serif";
-  ctx.fillText("FIX BEFORE ADS", 104, 174);
-
-  ctx.fillStyle = "#ff3b30";
-  ctx.font = "800 148px Arial, sans-serif";
-  const scoreText = String(analysis.score);
-  ctx.fillText(scoreText, 104, 330);
-
-  ctx.fillStyle = "#f7f5ef";
-  ctx.font = "700 48px Arial, sans-serif";
-  ctx.fillText("/100", 124 + ctx.measureText(scoreText).width, 310);
-
-  ctx.fillStyle = "#d7ff5f";
-  ctx.font = "700 36px Arial, sans-serif";
-  ctx.fillText(analysis.leakLevel, 104, 386);
-
-  ctx.fillStyle = "#f7f5ef";
-  ctx.font = "700 46px Arial, sans-serif";
-  const nextY = wrapText(ctx, analysis.roast, 104, 492, 840, 56, 3);
-
-  ctx.fillStyle = "#d7ff5f";
-  ctx.font = "700 25px Arial, sans-serif";
-  ctx.fillText("3 LEAKS", 104, nextY + 50);
-
-  ctx.fillStyle = "#f7f5ef";
-  ctx.font = "400 26px Arial, sans-serif";
-  let y = nextY + 96;
-  analysis.bullets.forEach((bullet, index) => {
-    ctx.fillStyle = "#ff3b30";
-    ctx.font = "700 26px Arial, sans-serif";
-    ctx.fillText(`0${index + 1}`, 104, y);
-    ctx.fillStyle = "#f7f5ef";
-    ctx.font = "400 26px Arial, sans-serif";
-    y = wrapText(ctx, bullet, 170, y, 760, 34, 2) + 20;
-  });
-
-  ctx.fillStyle = "#d7ff5f";
-  ctx.font = "700 25px Arial, sans-serif";
-  ctx.fillText("3 FIXES", 104, y + 12);
-
-  y += 58;
-  analysis.fixes.forEach((fix, index) => {
-    ctx.fillStyle = "#d7ff5f";
-    ctx.font = "700 24px Arial, sans-serif";
-    ctx.fillText(`0${index + 1}`, 104, y);
-    ctx.fillStyle = "#f7f5ef";
-    ctx.font = "400 24px Arial, sans-serif";
-    y = wrapText(ctx, fix, 170, y, 760, 31, 2) + 16;
-  });
-
-  ctx.fillStyle = "#9e9a8d";
-  ctx.font = "400 26px Arial, sans-serif";
-  ctx.fillText("Opinion-only diagnostic. Paste-only. No storage.", 104, 1240);
-  ctx.fillText("revenueleakroast.com", 104, 1284);
+  ctx.fillStyle = "#dce9e4";
+  ctx.fillRect(GUTTER, 1229, WIDTH - 2 * GUTTER, 2);
+  label(ctx, "revenueleakroast.netlify.app", GUTTER, 1294, TEAL, 28, 700);
+  label(ctx, "Rule-based copy review", 718, 1294, MUTED, 25);
 }
 
 export function downloadCanvas(canvas, filename = "revenue-leak-roast.png") {
   const link = document.createElement("a");
   link.download = filename;
   link.href = canvas.toDataURL("image/png");
+  document.body.append(link);
   link.click();
+  link.remove();
 }
