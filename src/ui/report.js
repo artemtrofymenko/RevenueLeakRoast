@@ -16,7 +16,7 @@ export function buildCopyReport(analysis) {
   const price = formatPriceSummary(analysis.submission) || "Not provided";
 
   return [
-    `Revenue Leak Score: ${analysis.score}/100 (${analysis.leakLevel})`,
+    `Revenue Leak Roast | Clarity score: ${analysis.score}/100 (${analysis.leakLevel})`,
     "Higher scores mean clearer copy. English-language rules cannot predict sales.",
     `Offer type: ${offerType}`,
     `Price: ${price}`,

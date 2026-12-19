@@ -107,3 +107,32 @@ test("structured-only edits use the selected billing terms and leave the prior p
   }
   assert.equal(drafts.comparison().after, drafts.current.score);
 });
+
+test("clearing all reviewed fields does not resurrect the previous offer on submit", () => {
+  const drafts = new Drafts();
+  drafts.load(source, invoiceExample);
+  drafts.saveBefore();
+  drafts.edit({});
+  assert.equal(drafts.analyze(source, invoiceExample.offerType), false);
+  assert.equal(drafts.current, null);
+  assert.ok(drafts.analyze("Headline: Edited", invoiceExample.offerType));
+  assert.equal(drafts.current.submission.headline, "Edited");
+  assert.deepEqual(drafts.before.submission, invoiceExample);
+});
+
+test("reparsing any example preserves the score and free offers do not need billing terms", async () => {
+  const { DEMO_PRESETS } = await import("../src/data/demo-presets.js");
+  const { formatPriceSummary } = await import("../src/core/pricing.js");
+  for (const { name, values } of DEMO_PRESETS) {
+    const drafts = new Drafts();
+    drafts.load(exampleText(values), values);
+    drafts.saveBefore();
+    drafts.analyze(exampleText(values) + "\n# ", values.offerType);
+    assert.equal(drafts.comparison().delta, 0, name);
+    if (values.price === "Free") {
+      assert.equal(formatPriceSummary(drafts.current.submission), "Free");
+      assert.deepEqual(drafts.current.missingFields, []);
+      assert.deepEqual(drafts.current.submission, drafts.before.submission);
+    }
+  }
+});

@@ -38,7 +38,7 @@ export class Drafts {
   }
 
   analyze(text, offerType) {
-    if (!text.trim()) return false;
+    if (!text.trim() || (!this.current && this.edited && !this.pending(text))) return false;
     if (this.pending(text) || !this.current) {
       this.load(text, { ...inferLandingPageFields(text), offerType });
     }

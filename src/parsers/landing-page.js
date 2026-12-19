@@ -52,7 +52,7 @@ function samePlan(a, b) {
 
 function priceCandidates(line, labeled) {
   if (/^free(?: forever)?$/i.test(line)) {
-    return [{ price: "Free", priceCadence: "one-time-forever" }];
+    return [{ price: "Free" }];
   }
   if (!labeled && /^(?:save[ds]?|earn(?:s|ed)?|used by|reduce[ds]?|increased?)\b/i.test(line)) return [];
   if (/\d\s*[-\u2013\u2014]\s*\d/.test(line)) return [];

@@ -1,6 +1,7 @@
 import { FIELD_KEYS } from "../data/rules.js";
 import { normalizeSubmission, unique } from "./normalization.js";
 import { addBreakdown, getSortedIssues, getScoreCeiling } from "./rubric.js";
+import { parsePriceAmount } from "./price-input.js";
 import { scorePrice } from "./pricing.js";
 import { evaluateProof, scoreProof } from "./proof.js";
 import { scoreAudience, scoreCopyText, scoreCta, scoreObjection, scoreDifferentiation, evaluateTone } from "./copy.js";
@@ -11,7 +12,9 @@ export function analyzeSubmission(rawSubmission = {}) {
   const tags = [];
   const issues = [];
   const scoreBreakdown = [];
-  const missingFields = FIELD_KEYS.filter((key) => !submission[key]);
+  const free = parsePriceAmount(submission.price) === 0;
+  const missingFields = FIELD_KEYS.filter(key =>
+    !submission[key] && !(free && (key === "priceCurrency" || key === "priceCadence")));
   const proofEvaluation = evaluateProof(submission.proof);
 
   const audienceScore = scoreAudience(submission.icp, tags, issues);

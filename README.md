@@ -10,7 +10,7 @@ Paste English landing page copy, find weak spots in the offer and compare two dr
 2. Open **Review individual fields** to check the inferred amount, currency and billing period. Correct any mistakes before saving the first draft.
 3. Select **Save as Before**. Edit the copy, analyze it again and open **Before / After** to see how each category changed and which issues remain.
 
-To try the built-in example, open **Before / After** and choose **Try the example rewrite**. The [fictional invoice reminder service](src/data/example.js) keeps the same $19 monthly price and the same evidence in both versions.
+To try the built-in example, select **Invoice reminders**, open **Before / After** and choose **Try the example rewrite**. The [fictional invoice reminder service](src/data/example.js) keeps the same $19 monthly price and the same evidence in both versions.
 
 | | Before | After |
 | --- | --- | --- |

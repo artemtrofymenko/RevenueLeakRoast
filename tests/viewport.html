@@ -21,8 +21,9 @@
       <label><input type="radio" name="size" id="tablet">768 px</label>
       <label><input type="radio" name="size" id="desktop">1366 px</label>
       <label><input type="checkbox" id="noscript">Disable JavaScript</label>
+      <span>Clipboard access blocked in the preview frame</span>
     </nav>
-    <iframe id="regular" src="../index.html" title="Offer checker"></iframe>
+    <iframe id="regular" src="../index.html" title="Offer checker" allow="clipboard-read 'none'; clipboard-write 'none'"></iframe>
     <iframe id="disabled" src="../index.html" sandbox="allow-same-origin allow-forms" title="Offer checker without scripts"></iframe>
   </body>
 </html>

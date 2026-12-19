@@ -121,6 +121,7 @@ export function scorePrice(submission, proof, tags, issues) {
 
 export function formatPriceSummary(submission = {}) {
   const normalized = normalizeSubmission(submission);
+  if (parsePriceAmount(normalized.price) === 0) return "Free";
   const currency = PRICE_CURRENCY_LABELS[normalized.priceCurrency] ?? normalized.priceCurrency;
   const cadence = PRICE_CADENCE_LABELS[normalized.priceCadence] ?? normalized.priceCadence;
   const amountHasCurrency = currency && new RegExp(`\\b${currency}\\b`, "i").test(normalized.price);

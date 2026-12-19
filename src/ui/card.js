@@ -113,11 +113,28 @@ export function renderCard(canvas, analysis, baseline = null) {
   label(ctx, "Rule-based copy review", 718, 1294, MUTED, 25);
 }
 
-export function downloadCanvas(canvas, filename = "revenue-leak-roast.png") {
-  const link = document.createElement("a");
-  link.download = filename;
-  link.href = canvas.toDataURL("image/png");
-  document.body.append(link);
-  link.click();
-  link.remove();
+// Expose the same PNG for native downloads and long-press saving on mobile.
+// A close can race with the encoder. Ignore a late result after cleanup.
+export function prepareDownload(canvas, preview, link, hint) {
+  let closed = false;
+  let url;
+  canvas.toBlob(blob => {
+    if (closed) return;
+    if (!blob) {
+      hint.hidden = false;
+      return;
+    }
+    url = URL.createObjectURL(blob);
+    link.href = preview.src = url;
+    preview.hidden = link.hidden = false;
+    canvas.hidden = true;
+  }, "image/png");
+  return () => {
+    closed = true;
+    if (url) URL.revokeObjectURL(url);
+    link.removeAttribute("href");
+    preview.removeAttribute("src");
+    canvas.hidden = false;
+    preview.hidden = link.hidden = hint.hidden = true;
+  };
 }

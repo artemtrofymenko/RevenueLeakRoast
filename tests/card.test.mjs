@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderCard } from "../src/ui/card.js";
+import { prepareDownload, renderCard } from "../src/ui/card.js";
 
 // A predictable text metric lets us check the layout without a browser dependency.
 function draw(overrides = {}, baseline = null) {
@@ -69,4 +69,34 @@ test("three long suggestions leave a clear footer and fit horizontal bounds", ()
   assert.ok(footer && footer.y < 1350);
   assert.ok(calls.slice(0, calls.indexOf(footer)).every(call => call.y <= footer.y - 100));
   assert.match(text, /03 Check the evidence/);
+});
+
+test("the download link and preview use one PNG and release it on close", () => {
+  const png = new Blob(["sample"], { type: "image/png" });
+  const canvas = { toBlob(done, type) { assert.equal(type, png.type); done(png); } };
+  const element = () => ({ hidden: true, removeAttribute(key) { delete this[key]; } });
+  const preview = element(), link = element(), hint = element();
+  const close = prepareDownload(canvas, preview, link, hint);
+  assert.match(link.href, /^blob:/);
+  assert.equal(link.href, preview.src);
+  assert.equal(link.hidden, false);
+  close();
+  assert.ok(link.hidden && preview.hidden && hint.hidden);
+  assert.equal(link.href, undefined);
+  assert.equal(preview.src, undefined);
+  assert.equal(canvas.hidden, false);
+});
+
+test("an interrupted card export cannot overwrite the next preview", () => {
+  let finish;
+  const canvas = { toBlob(done) { finish = done; } };
+  const link = { hidden: true, removeAttribute() {} };
+  const preview = { ...link }, hint = { hidden: true };
+  prepareDownload(canvas, preview, link, hint)();
+  finish(new Blob(["previous"]));
+  assert.ok(link.hidden && preview.hidden);
+  const close = prepareDownload(canvas, preview, link, hint);
+  finish(null);
+  assert.ok(!hint.hidden && !canvas.hidden && link.hidden);
+  close();
 });

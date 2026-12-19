@@ -83,7 +83,7 @@ test("analysis rewards specific pricing copy more than vague copy", () => {
 
 test("reports contain the rubric without invented estimates or a checkout pitch", () => {
   const report = buildCopyReport(analyzeSubmission(strongSubmission));
-  assert.match(report, /Revenue Leak Score:/);
+  assert.match(report, /Revenue Leak Roast \| Clarity score:/);
   assert.match(report, /Offer type: One-time service/);
   assert.match(report, /Price: 49 EUR \(one-time \/ forever\)/);
   assert.match(report, /Practical fixes:/);

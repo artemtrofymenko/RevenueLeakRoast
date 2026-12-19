@@ -3,7 +3,7 @@ import { invoiceExample, invoiceRewrite } from "./data/example.js";
 import { Drafts, exampleText } from "./ui/drafts.js";
 import { renderResults, selectView } from "./ui/results.js";
 import { buildCopyReport, buildShareText } from "./ui/report.js";
-import { downloadCanvas, renderCard } from "./ui/card.js";
+import { prepareDownload, renderCard } from "./ui/card.js";
 import { formatComparison } from "./core/comparison.js";
 
 const el = id => document.getElementById(id);
@@ -49,6 +49,7 @@ function render() {
   const pending = drafts.pending(source.value);
   const ready = Boolean(drafts.current && !pending);
   if (ready) type.value = drafts.current.submission.offerType;
+  el("editorTitle").textContent = !pending && demo.value ? "Example copy" : "Your copy";
   const words = source.value.trim().match(/\S+/g)?.length ?? 0;
   el("wordCount").textContent = words + (words === 1 ? " word" : " words");
   el("report").hidden = !ready;
@@ -95,8 +96,11 @@ function clearEditor() {
   syncFields();
   fields.open = false;
   el("copyText").value = "";
-  el("versions").replaceChildren();
+  for (const id of ["versions", "ledger", "issues", "remainingIssues", "suggestions", "rows"]) {
+    el(id).replaceChildren();
+  }
   el("resultCanvas").width = 1080;
+  el("moreIssues").open = el("advice").open = false;
   selectView("priorities");
   render();
   source.focus();
@@ -192,9 +196,11 @@ el("help").addEventListener("click", () => el("guide").showModal());
 el("openExport").addEventListener("click", () => {
   // Rendering on demand avoids drawing 1.46 million pixels on each keystroke.
   renderCard(el("resultCanvas"), drafts.current, drafts.before);
+  const cleanup = prepareDownload(el("resultCanvas"), el("cardPreview"), el("downloadButton"), el("exportHint"));
+  el("export").addEventListener("close", cleanup, { once: true });
   el("export").showModal();
 });
-el("downloadButton").addEventListener("click", () => downloadCanvas(el("resultCanvas")));
+el("manualCopy").addEventListener("close", () => { el("copyText").value = ""; });
 el("shareButton").addEventListener("click", () => copy(buildShareText(drafts.current), el("shareButton")));
 for (const close of document.querySelectorAll(".close")) {
   close.addEventListener("click", () => close.closest("dialog").close());

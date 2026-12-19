@@ -105,7 +105,11 @@ export function renderResults(drafts, copy) {
     getTopIssueBadge({ issues: [issue] }).label, issue.fix, copy, i,
   ));
   if (!items.length) items.push(node("li", "Ask a potential buyer what they expect after clicking.", "empty"));
-  byId("issues").replaceChildren(...items);
+  const remaining = items.slice(3);
+  byId("issues").replaceChildren(...items.slice(0, 3));
+  byId("moreIssues").hidden = !remaining.length;
+  byId("remainingCount").textContent = remaining.length + (remaining.length === 1 ? " more issue" : " more issues");
+  byId("remainingIssues").replaceChildren(...remaining);
   byId("ledger").replaceChildren(...scoreBreakdown.map(rubricRow));
   byId("suggestions").replaceChildren(...rewriteSuggestions.map(item => checklistItem(item.label, item.text, copy)));
 }
