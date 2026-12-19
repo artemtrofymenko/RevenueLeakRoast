@@ -97,3 +97,20 @@ test("price section separates amount from billing cadence", async () => {
   assert.match(html, /value="yearly">Yearly/);
   assert.match(html, /value="one-time-forever">One-time \/ forever/);
 });
+
+test("every module import and required static UI id resolves", async () => {
+  const root = dirname(dirname(fileURLToPath(import.meta.url)));
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, "duplicate id");
+  const files = await listFiles(join(root, "src"));
+  for (const file of files.filter(path => path.endsWith(".js"))) {
+    const source = await readFile(file, "utf8");
+    for (const [, specifier] of source.matchAll(/\bfrom\s+["']([^"']+)["']/g)) {
+      assert.ok(files.includes(join(dirname(file), specifier)), file + " imports " + specifier);
+    }
+    for (const [, name] of source.matchAll(/\b(?:byId|el)\("([^"]+)"\)/g)) {
+      assert.ok(ids.includes(name), "Expected element #" + name);
+    }
+  }
+});

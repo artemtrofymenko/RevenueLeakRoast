@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Revenue Leak Roast | Layout checks</title>
+    <style>
+      body { margin: 0; color: #152331; background: #e6eaef; font: 14px/1.5 system-ui, sans-serif; }
+      nav { display: flex; padding: 10px; align-items: center; gap: 12px; flex-wrap: wrap; }
+      label { cursor: pointer; }
+      iframe { display: block; border: 0; background: white; margin: auto; width: 375px; height: 812px; }
+      body:has(#tablet:checked) iframe { width: 768px; height: 1024px; }
+      body:has(#desktop:checked) iframe { width: 1366px; height: 900px; }
+      body:has(#noscript:checked) #regular, body:not(:has(#noscript:checked)) #disabled { display: none; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <strong>Viewport check</strong>
+      <label><input type="radio" name="size" checked>375 px</label>
+      <label><input type="radio" name="size" id="tablet">768 px</label>
+      <label><input type="radio" name="size" id="desktop">1366 px</label>
+      <label><input type="checkbox" id="noscript">Disable JavaScript</label>
+    </nav>
+    <iframe id="regular" src="../index.html" title="Offer checker"></iframe>
+    <iframe id="disabled" src="../index.html" sandbox="allow-same-origin allow-forms" title="Offer checker without scripts"></iframe>
+  </body>
+</html>
