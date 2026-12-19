@@ -4,6 +4,8 @@
 
 Paste English landing page copy, find weak spots in the offer and compare two drafts. The [scoring rules](src/core/scoring.js) run in your browser with plain JavaScript. No account, API key or build step required.
 
+![The invoice reminder example scores 64 out of 100. The review suggests stronger evidence, a more specific headline and a clearer deliverable.](docs/offer-review.jpg)
+
 ## Compare two drafts
 
 1. Choose the offer type. Paste one offer into **Landing page copy** and select **Analyze offer**. Separate the sections with line breaks. Labels such as `Headline:`, `Price:`, `Proof:` and `CTA:` help the parser.
@@ -59,6 +61,14 @@ python -m http.server 4177 --bind 127.0.0.1
 ```
 
 Open [http://127.0.0.1:4177](http://127.0.0.1:4177). Press Ctrl+C to stop the server.
+
+## Verify a change
+
+[CI](.github/workflows/ci.yml) checks JavaScript syntax and runs the test suite on pull requests and pushes to master. For a quick browser check, open [the layout test page](http://127.0.0.1:4177/tests/viewport.html) with the local server running.
+
+- Switch between 375, 768 and 1366 px. The example comparison should improve by 23 points, with four resolved issues and no new ones.
+- Use **Copy report** inside the test frame to exercise manual copying in browsers that enforce the clipboard policy. With **Disable JavaScript** selected, the submit button should be disabled and pressing Enter in a field should leave the URL unchanged.
+- On the main page, test **Export card** and open the downloaded PNG. Check its dimensions and confirm that it omits the original copy and price.
 
 ## Code map
 
