@@ -47,127 +47,21 @@ test("index.html is static and does not load third-party scripts", async () => {
   assert.doesNotMatch(html, /<script[^>]+src=["'](?!\.\/src\/app\.js)/);
 });
 
-test("diagnostic workspace layout keeps form compact and result payoff first", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const html = await readFile(join(root, "index.html"), "utf8");
+test("form cannot send the input to a server if the module fails to load", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /http-equiv="Content-Security-Policy"[^>]+form-action 'none'/);
+  assert.match(html, /connect-src 'none'/);
+  assert.match(html, /<form[^>]*method="dialog"/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled/);
+  assert.doesNotMatch(html, /<form[^>]*action=|formaction=/i);
+});
 
-  const expectedHooks = [
-    "data-workspace-header",
-    "data-input-panel",
-    "data-whole-page-paste",
-    "data-quick-start",
-    "data-result-panel",
-    "data-score-summary",
-    "data-top-issue",
-    "data-live-card-preview",
-    "data-score-breakdown",
-    "data-leak-list",
-    "data-fix-list",
-    "data-rewrite-suggestions",
-    "data-paid-offer",
-    "data-pack-request",
-    "data-share-card",
-  ];
-
-  for (const hook of expectedHooks) {
-    assert.match(html, new RegExp(`\\b${hook}\\b`));
+test("offer editor and export controls are available without paid handoffs", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  for (const id of ["landingPaste", "demoSelect", "copyButton", "shareButton", "downloadButton", "resultCanvas"]) {
+    assert.ok(html.includes(`id="${id}"`), id);
   }
-
-  assert.match(html, /class="app-shell diagnostic-workspace"/);
-  assert.match(html, /Audience/);
-  assert.match(html, /Offer/);
-  assert.match(html, /Conversion proof/);
-
-  assert.ok(
-    html.indexOf("data-fix-list") < html.indexOf("data-paid-offer"),
-    "paid offer should appear after practical fixes",
-  );
-  assert.ok(
-    html.indexOf("data-paid-offer") < html.indexOf("data-share-card"),
-    "share card should be secondary to the paid offer CTA",
-  );
-});
-
-test("share text stays privacy-safe and does not include pasted submission fields", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
-
-  const shareHandlerStart = appSource.indexOf('shareButton.addEventListener("click"');
-  assert.notEqual(shareHandlerStart, -1);
-  const shareHandler = appSource.slice(shareHandlerStart, appSource.indexOf("});", shareHandlerStart) + 3);
-
-  assert.match(appSource, /function buildShareText\(analysis\)/);
-  assert.match(appSource, /analysis\.score/);
-  assert.match(appSource, /analysis\.roast/);
-  assert.match(shareHandler, /buildShareText\(currentAnalysis\)/);
-  assert.match(shareHandler, /navigator\.clipboard\.writeText/);
-  assert.doesNotMatch(shareHandler, /currentAnalysis\.submission/);
-  assert.doesNotMatch(shareHandler, /copyReport\.value/);
-  assert.doesNotMatch(shareHandler, /getFormSubmission/);
-  assert.doesNotMatch(appSource, /window\.open/);
-  assert.doesNotMatch(appSource, /twitter\.com|intent\/tweet/);
-});
-
-test("conversion handoff surfaces the card preview and manual pack request", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const html = await readFile(join(root, "index.html"), "utf8");
-
-  assert.match(html, /data-quick-start/);
-  assert.match(html, /Paste these 5 bits/);
-  assert.match(html, /data-live-card-preview/);
-  assert.match(html, /Copy pack request/);
-  assert.match(html, /Get the 49 EUR teardown/);
-  assert.match(html, /Copy share text/);
-  assert.ok(
-    html.indexOf("data-live-card-preview") < html.indexOf("data-score-breakdown"),
-    "share card preview should be visible before detailed diagnostic sections",
-  );
-  assert.ok(
-    html.indexOf("data-pack-request") < html.indexOf("data-share-card"),
-    "manual pack request should be primary and export tools secondary",
-  );
-});
-
-test("paste inference and per-item copy controls are wired in static source", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const html = await readFile(join(root, "index.html"), "utf8");
-  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
-
-  assert.match(html, /data-whole-page-paste/);
-  assert.match(html, /name="landingPaste"/);
-  assert.match(html, /id="inferButton"/);
-  assert.match(html, /Infer fields/);
-  assert.match(html, /data-top-issue/);
-  assert.match(appSource, /inferLandingPageFields/);
-  assert.match(appSource, /getTopIssueBadge/);
-  assert.match(appSource, /resetFormValues\(\)/);
-  assert.match(appSource, /resetFormValues\(\);\s*setFormValues\(inferred\);/);
-  assert.match(appSource, /createCopyButton/);
-  assert.match(appSource, /data-copy-kind/);
-  assert.match(appSource, /copyReport\.value = packRequest/);
-});
-
-test("manual launch experiment log tracks learning without analytics", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const log = await readFile(join(root, "launch", "experiment-log.md"), "utf8");
-
-  assert.match(log, /Manual Launch Experiment Log/);
-  assert.match(log, /No analytics/);
-  assert.match(log, /\| Date \| Channel \|/);
-  assert.match(log, /pack requests/i);
-});
-
-test("manual fulfillment and phrase tuning templates exist", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const fulfillment = await readFile(join(root, "launch", "fulfillment-template.md"), "utf8");
-  const tuning = await readFile(join(root, "launch", "phrase-bank-tuning.md"), "utf8");
-
-  assert.match(fulfillment, /49 EUR Revenue Leak Pack Fulfillment Template/);
-  assert.match(fulfillment, /5 rewritten headline\/CTA options/);
-  assert.match(fulfillment, /No upload/);
-  assert.match(tuning, /Phrase Bank Tuning Notes/);
-  assert.match(tuning, /3-5 real uses/);
-  assert.match(tuning, /painfully true/i);
+  assert.doesNotMatch(html, /packButton|paid-offer|49 EUR teardown/);
 });
 
 test("price section separates amount from billing cadence", async () => {
@@ -204,37 +98,19 @@ test("price section separates amount from billing cadence", async () => {
   assert.match(html, /value="one-time-forever">One-time \/ forever/);
 });
 
-test("app recalculates the diagnostic as form fields change", async () => {
+test("every module import and required static UI id resolves", async () => {
   const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
-
-  assert.match(appSource, /function updateFromForm\(/);
-  assert.match(appSource, /form\.addEventListener\("input", updateFromForm\)/);
-  assert.match(appSource, /form\.addEventListener\("change", updateFromForm\)/);
-});
-
-test("app renders the deterministic score breakdown", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
-
-  assert.match(appSource, /scoreBreakdownList/);
-  assert.match(appSource, /analysis\.scoreBreakdown/);
-});
-
-test("app renders deterministic rewrite suggestions", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const appSource = await readFile(join(root, "src", "app.js"), "utf8");
-
-  assert.match(appSource, /rewriteSuggestionsList/);
-  assert.match(appSource, /analysis\.rewriteSuggestions/);
-});
-
-test("card renderer includes fixes and the pre-ads positioning line", async () => {
-  const root = dirname(dirname(fileURLToPath(import.meta.url)));
-  const cardSource = await readFile(join(root, "src", "card.js"), "utf8");
-
-  assert.match(cardSource, /FIX BEFORE ADS/);
-  assert.match(cardSource, /analysis\.fixes/);
-  assert.match(cardSource, /1080/);
-  assert.match(cardSource, /1350/);
+  const html = await readFile(join(root, "index.html"), "utf8");
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, "duplicate id");
+  const files = await listFiles(join(root, "src"));
+  for (const file of files.filter(path => path.endsWith(".js"))) {
+    const source = await readFile(file, "utf8");
+    for (const [, specifier] of source.matchAll(/\bfrom\s+["']([^"']+)["']/g)) {
+      assert.ok(files.includes(join(dirname(file), specifier)), file + " imports " + specifier);
+    }
+    for (const [, name] of source.matchAll(/\b(?:byId|el)\("([^"]+)"\)/g)) {
+      assert.ok(ids.includes(name), "Expected element #" + name);
+    }
+  }
 });

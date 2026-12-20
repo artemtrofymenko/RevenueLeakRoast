@@ -3,91 +3,39 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Revenue Leak Roast</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+    <title>Revenue Leak Roast | Offer clarity checker</title>
+    <meta name="description" content="Review English landing page copy in your browser. Check the price, proof and call to action, then compare your rewrite.">
     <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./src/styles.css">
   </head>
   <body>
-    <main class="app-shell diagnostic-workspace">
-      <header class="workspace-header" data-workspace-header>
-        <div class="brand-block">
-          <p class="eyebrow">Painfully specific offer teardown</p>
-          <h1 id="form-title">Revenue Leak Roast</h1>
-          <p class="hero-line">Paste the offer. See the leak. Fix before ads.</p>
+    <header class="masthead">
+      <div class="wrap row">
+        <div class="brand"><img src="./favicon.svg" alt="" width="34" height="34">Revenue Leak Roast</div>
+        <div class="nav">
+          <span class="local"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Runs locally</span>
+          <button type="button" class="link" id="help">How scoring works
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1.5 1v1m0 3v.1"/></svg>
+          </button>
         </div>
-        <div class="trust-strip" aria-label="Privacy and scope">
-          <span>No storage</span>
-          <span>No uploads</span>
-          <span>No AI runtime</span>
-        </div>
-      </header>
-
-      <section class="input-panel tool-panel" aria-labelledby="form-title" data-input-panel>
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">Step 1</p>
-            <h2>Paste the buyer argument</h2>
-          </div>
-          <label class="demo-picker">
-            Demo preset
+      </div>
+    </header>
+    <main class="wrap">
+      <noscript>Enable JavaScript to review your copy. Form submission is disabled.</noscript>
+      <div class="hero">
+        <h1>How clear is your offer?</h1>
+        <p>Check your landing page for weak spots, then compare your rewrite.</p>
+      </div>
+      <div class="workspace">
+        <section class="panel editor" aria-labelledby="editorTitle">
+          <div class="row heading">
+            <h2 id="editorTitle">Your copy</h2>
             <select id="demoSelect" aria-label="Demo preset"></select>
-          </label>
-        </div>
-
-        <div class="quick-start" data-quick-start>
-          <div>
-            <p class="eyebrow">Fastest useful paste</p>
-            <strong>Paste these 5 bits</strong>
           </div>
-          <ul>
-            <li>ICP</li>
-            <li>Headline</li>
-            <li>Price</li>
-            <li>Proof</li>
-            <li>Objection</li>
-          </ul>
-        </div>
-
-        <div class="whole-page-paste" data-whole-page-paste>
-          <label>
-            Paste whole landing page
-            <textarea id="landingPaste" name="landingPaste" rows="5" placeholder="Paste a hero section, pricing block, proof line, CTA, or messy offer notes. This stays in page memory only."></textarea>
-          </label>
-          <div class="action-row">
-            <button type="button" id="inferButton" class="secondary-action">Infer fields</button>
-            <span class="fine-print">Fills the editable fields below when it can spot useful parts.</span>
-          </div>
-        </div>
-
-        <form id="roastForm" class="roast-form">
-          <fieldset class="field-group">
-            <legend>Audience</legend>
-            <label>
-              ICP
-              <input name="icp" placeholder="Solo SaaS founders charging 49-199 EUR/month" autocomplete="off">
-            </label>
-          </fieldset>
-
-          <fieldset class="field-group">
-            <legend>Offer</legend>
-            <label>
-              Headline
-              <textarea name="headline" rows="2" placeholder="Find the pricing leak that keeps trials from becoming paid users"></textarea>
-            </label>
-
-            <label>
-              Subhead
-              <textarea name="subhead" rows="3" placeholder="Paste your offer, price, CTA, proof, and objection to get a blunt checkout-focused teardown in 60 seconds."></textarea>
-            </label>
-
-            <label>
-              Offer
-              <textarea name="offer" rows="2" placeholder="A browser-only revenue leak scorecard with specific rewrite prompts"></textarea>
-            </label>
-
-            <label>
-              Offer type
-              <select id="offerType" name="offerType" aria-label="Offer type">
+          <form id="roastForm" method="dialog" autocomplete="off">
+            <label for="offerType">Offer type</label>
+            <select id="offerType" name="offerType" aria-label="Offer type">
                 <option value="saas-subscription">SaaS subscription</option>
                 <option value="one-time-service">One-time service</option>
                 <option value="agency-sprint">Agency sprint</option>
@@ -98,17 +46,33 @@
                 <option value="ecommerce-product">Ecommerce product</option>
                 <option value="browser-tool">Browser tool / extension</option>
               </select>
-            </label>
-
-            <div class="price-row">
-              <label>
-                Price amount
-                <input name="price" placeholder="49" autocomplete="off">
-              </label>
-
-              <label>
-                Currency
-                <select id="priceCurrency" name="priceCurrency" aria-label="Price currency">
+            <div class="row labelRow">
+              <label for="landingPaste">Landing page copy</label>
+              <button type="button" class="textAction" id="clear">Clear</button>
+            </div>
+            <textarea id="landingPaste" rows="11" maxlength="40000" spellcheck="false"
+              placeholder="Paste your headline, pricing, proof and call to action. Put each part on a separate line." aria-describedby="hint"></textarea>
+            <div class="row caption"><span id="hint">English copy · One offer at a time</span><span id="wordCount"></span></div>
+            <div id="pending" hidden>
+              <span id="pendingMessage"></span>
+              <button type="button" class="textAction" id="undo">Undo</button>
+            </div>
+            <button type="submit" class="primary" disabled>
+              <span id="analyzeLabel">Analyze offer</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+            </button>
+            <details id="fields">
+              <summary>Review individual fields <span id="fieldCount"></span></summary>
+              <div class="fieldGrid">
+                <p>Check how the copy was interpreted. Changes here update the score and leave the original text intact.</p>
+                <label>Target audience<input name="icp"></label>
+                <label>Headline<input name="headline"></label>
+                <label>Subhead<textarea rows="2" name="subhead"></textarea></label>
+                <label>Offer<textarea rows="2" name="offer"></textarea></label>
+                <div class="prices">
+                  <label>Price amount<input name="price" placeholder="19 or Free"></label>
+                  <label>Currency <select id="priceCurrency" name="priceCurrency" aria-label="Price currency">
+                  <option value="">Select</option>
                   <option value="USD">USD</option>
                   <option value="EUR">EUR</option>
                   <option value="GBP">GBP</option>
@@ -119,151 +83,128 @@
                   <option value="CHF">CHF</option>
                   <option value="HKD">HKD</option>
                   <option value="SGD">SGD</option>
-                </select>
-              </label>
-
-              <label>
-                Cadence
-                <select id="priceCadence" name="priceCadence" aria-label="Billing cadence">
+                </select></label>
+                  <label>Billing period <select id="priceCadence" name="priceCadence" aria-label="Billing cadence">
+                  <option value="">Select</option>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="quarterly">Quarterly</option>
                   <option value="yearly">Yearly</option>
                   <option value="one-time-forever">One-time / forever</option>
-                </select>
-              </label>
-            </div>
-
-            <label>
-              CTA
-              <input name="cta" placeholder="Generate my leak report" autocomplete="off">
-            </label>
-          </fieldset>
-
-          <fieldset class="field-group">
-            <legend>Conversion proof</legend>
-            <label>
-              Proof
-              <textarea name="proof" rows="2" placeholder="Used on 5 indie SaaS pricing pages before launch"></textarea>
-            </label>
-
-            <label>
-              Main objection
-              <textarea name="objection" rows="2" placeholder="I am not sure if people trust an unknown tool with pricing copy"></textarea>
-            </label>
-          </fieldset>
-
-          <div class="action-row">
-            <button type="submit" class="primary-action">Analyze offer</button>
-            <span class="fine-print">Pasted text stays in this page state.</span>
-          </div>
-        </form>
-      </section>
-
-      <section class="result-panel tool-panel" aria-live="polite" data-result-panel>
-        <div class="result-sticky">
-          <div class="score-strip" data-score-summary>
-            <div>
-              <p class="eyebrow">Revenue Leak Score</p>
-              <strong id="scoreValue">--</strong>
-            </div>
-            <div class="score-badges">
-              <span id="leakLevel" class="leak-level">Paste copy to begin</span>
-              <span id="topIssueBadge" class="top-issue-badge" data-top-issue>First fix appears here</span>
-            </div>
-          </div>
-
-          <div class="roast-box">
-            <p id="roastText">Your diagnostic will call out the clearest conversion leak without storing what you paste.</p>
-          </div>
-
-          <section class="result-block live-card-preview" data-live-card-preview>
-            <div class="block-heading">
-              <p class="eyebrow">Share card preview</p>
-              <span>1080x1350</span>
-            </div>
-            <div class="card-stage">
-              <canvas id="resultCanvas" width="1080" height="1350" aria-label="Shareable Revenue Leak card"></canvas>
-            </div>
-          </section>
-
-          <section class="result-block breakdown-block" data-score-breakdown>
-            <div class="block-heading">
-              <p class="eyebrow">Score breakdown</p>
-              <span>Rubric</span>
-            </div>
-            <ul id="scoreBreakdownList" class="score-breakdown-list">
-              <li>
-                <strong>+0</strong>
-                <span>Paste copy to see the scoring ledger.</span>
-              </li>
-            </ul>
-          </section>
-
-          <div class="result-grid">
-            <section class="result-block">
-              <div class="block-heading">
-                <p class="eyebrow">Top leaks</p>
-                <span>3</span>
+                </select></label>
+                </div>
+                <label>Call to action<input name="cta"></label>
+                <label>Proof<textarea rows="2" name="proof"></textarea></label>
+                <label>Main objection<textarea rows="2" name="objection"></textarea></label>
               </div>
-              <ol id="bulletList" class="bullet-list" data-leak-list>
-                <li>Fill in the fields on the left.</li>
-                <li>Generate a score and three leak bullets.</li>
-                <li>Fix the leaks before you buy ads.</li>
-              </ol>
-            </section>
+            </details>
+          </form>
+        </section>
 
-            <section class="result-block fix-box">
-              <div class="block-heading">
-                <p class="eyebrow">Practical fixes</p>
-                <span>3</span>
+        <section id="results" class="panel results" aria-label="Offer analysis" tabindex="-1">
+          <div id="waiting">
+            <h2>Your review</h2>
+            <p id="waitText">Analyze your copy to see a score and suggested edits.</p>
+          </div>
+          <div id="report" hidden>
+            <div class="scoreRow">
+              <div class="gauge">
+                <svg viewBox="0 0 112 112" aria-hidden="true">
+                  <circle cx="56" cy="56" r="49"/>
+                  <circle id="arc" cx="56" cy="56" r="49" pathLength="100" transform="rotate(-90 56 56)"/>
+                </svg>
+                <div><strong id="scoreValue"></strong><small>/ 100</small></div>
               </div>
-              <ol id="fixList" class="fix-list" data-fix-list>
-                <li>Your fixes will appear after the roast.</li>
-                <li>They stay practical, not motivational.</li>
-                <li>Copy the report when it is launch-worthy.</li>
-              </ol>
-            </section>
+              <div class="overview">
+                <p class="eyebrow">Clarity score</p>
+                <h2 id="level"></h2>
+                <p id="summary"></p>
+              </div>
+            </div>
+            <div class="row compareRow" id="compareRow">
+              <button type="button" id="saveBefore" class="mini">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/></svg>
+                Save as Before
+              </button>
+              <span id="compareHint">Compare with your next edit</span>
+              <button type="button" id="resetBefore" class="textAction" hidden>End comparison</button>
+            </div>
+            <div class="tabs" role="group" aria-label="Report sections">
+              <button type="button" data-view="priorities" aria-pressed="true">Priorities</button>
+              <button type="button" data-view="breakdown" aria-pressed="false">Breakdown</button>
+              <button type="button" data-view="compare" aria-pressed="false">Before / After</button>
+            </div>
+            <div id="priorities" class="view">
+              <ol id="issues"></ol>
+              <details id="moreIssues" hidden>
+                <summary id="remainingCount"></summary>
+                <ol id="remainingIssues" start="4"></ol>
+              </details>
+              <details id="advice">
+                <summary>Editing checklist</summary>
+                <ul id="suggestions"></ul>
+              </details>
+            </div>
+            <div id="breakdown" class="view" hidden>
+              <p class="muted">Points reflect signals found in the text. Select a row for details.</p>
+              <div id="ledger"></div>
+            </div>
+            <div id="compare" class="view" hidden>
+              <div id="compareIntro">
+                <h3>Compare two drafts</h3>
+                <p>Save your current score as Before, edit the copy, then analyze again. Both versions stay in this tab.</p>
+              </div>
+              <button type="button" id="tryRewrite" class="secondary">Try the example rewrite</button>
+              <div id="differences" hidden>
+                <div class="row diffHeading"><h3 id="changeHeading"></h3><span id="delta"></span></div>
+                <table>
+                  <thead><tr><th>Category</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
+                  <tbody id="rows"></tbody>
+                </table>
+                <p id="resolved"></p><p id="added"></p>
+                <details><summary>Read both versions</summary><div id="versions"></div></details>
+              </div>
+            </div>
+            <div class="toolbar">
+              <button type="button" id="copyButton" class="secondary">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 5V3H4a1 1 0 0 0-1 1v11h2"/></svg>Copy report
+              </button>
+              <button type="button" id="openExport" class="secondary">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export card
+              </button>
+            </div>
           </div>
-
-          <section class="result-block rewrite-block" data-rewrite-suggestions>
-            <div class="block-heading">
-              <p class="eyebrow">Rewrite suggestions</p>
-              <span>4</span>
-            </div>
-            <ul id="rewriteSuggestionsList" class="rewrite-suggestions-list">
-              <li>
-                <strong>Headline formula</strong>
-                <span>Paste copy to get deterministic rewrite prompts.</span>
-              </li>
-            </ul>
-          </section>
-
-          <div class="paid-offer" data-paid-offer>
-            <div>
-              <p class="eyebrow">Next step after a painful score</p>
-              <strong>Get the 49 EUR teardown</strong>
-              <p>1-page human teardown, 5 rewritten headline/CTA options, 3 positioning angles, and 1 polished share card from pasted text only.</p>
-            </div>
-            <div class="paid-actions">
-              <button type="button" id="packButton" class="pack-action" data-pack-request>Copy pack request</button>
-              <button type="button" id="copyButton" class="secondary-action">Copy report</button>
-            </div>
-          </div>
-
-          <details class="share-card" data-share-card>
-            <summary>Share card and export tools</summary>
-            <div class="action-row result-actions">
-              <button type="button" id="downloadButton" class="secondary-action">Download PNG</button>
-              <button type="button" id="shareButton" class="secondary-action">Copy share text</button>
-            </div>
-          </details>
-
-          <textarea id="copyReport" class="copy-report" rows="8" readonly aria-label="Copyable report"></textarea>
-        </div>
-      </section>
+        </section>
+      </div>
+      <footer>Rule-based feedback for English copy. Scores reflect clarity signals and cannot predict sales.</footer>
     </main>
-
+    <div role="status" id="status"></div>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <div class="row"><h2 id="guideTitle">How scoring works</h2><button class="close" type="button" aria-label="Close guide">×</button></div>
+      <p>Paste one English offer. For best results, put each part on a separate line. Labels such as Headline, Price, Proof and CTA help the parser. Correct any guesses in the individual fields.</p>
+      <h3>What earns points?</h3>
+      <p>Nine checks add up to 100. They look for a buyer, a clear promise, a concrete offer, price and billing terms, supporting evidence, a next step, objections and differentiation. The breakdown explains each score.</p>
+      <p>Broad claims, hostile language or an unusually high price with weak evidence can limit the total. Price thresholds use fixed, approximate EUR values.</p>
+      <h3>What stays private?</h3>
+      <p>The app processes your text in this tab. Reloading clears the comparison. A copied report includes price details. The share card and short summary omit your copy and prices.</p>
+      <p>Examples are fictional. Use the results as editing suggestions and verify claims with real customers.</p>
+    </dialog>
+    <dialog id="export" aria-labelledby="exportTitle">
+      <div class="row"><h2 id="exportTitle">Share card</h2><button class="close" type="button" aria-label="Close export">×</button></div>
+      <canvas id="resultCanvas" width="1080" height="1350" aria-label="Summary of the current review"></canvas>
+      <img id="cardPreview" width="1080" height="1350" alt="Summary of the current review" hidden>
+      <p class="muted">1080 × 1350 PNG · No original copy or prices</p>
+      <p id="exportHint" class="muted" role="status" hidden>Use the image menu to save the card.</p>
+      <div class="actions">
+        <a id="downloadButton" class="primary" download="revenue-leak-roast.png" hidden>Download PNG</a>
+        <button type="button" id="shareButton" class="secondary">Copy summary</button>
+      </div>
+    </dialog>
+    <dialog id="manualCopy" aria-labelledby="manualTitle">
+      <div class="row"><h2 id="manualTitle">Copy manually</h2><button class="close" type="button" aria-label="Close text">×</button></div>
+      <p>Select the text and use your device’s copy command.</p>
+      <textarea id="copyText" aria-label="Text to copy" rows="8" readonly></textarea>
+    </dialog>
     <script type="module" src="./src/app.js"></script>
   </body>
 </html>

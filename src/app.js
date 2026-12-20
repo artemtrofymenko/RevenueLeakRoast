@@ -1,263 +1,212 @@
-import { inferLandingPageFields } from "./landing-page-parser.js";
-import { FIELD_KEYS, analyzeSubmission, buildCopyReport, buildPackRequest, getTopIssueBadge } from "./scoring.js";
-import { downloadCanvas, renderCard } from "./card.js";
-import { DEMO_PRESETS } from "./demo-presets.js";
+import { DEMO_PRESETS } from "./data/demo-presets.js";
+import { invoiceExample, invoiceRewrite } from "./data/example.js";
+import { Drafts, exampleText } from "./ui/drafts.js";
+import { renderResults, selectView } from "./ui/results.js";
+import { buildCopyReport, buildShareText } from "./ui/report.js";
+import { prepareDownload, renderCard } from "./ui/card.js";
+import { formatComparison } from "./core/comparison.js";
 
-const form = document.querySelector("#roastForm");
-const scoreValue = document.querySelector("#scoreValue");
-const leakLevel = document.querySelector("#leakLevel");
-const topIssueBadge = document.querySelector("#topIssueBadge");
-const roastText = document.querySelector("#roastText");
-const bulletList = document.querySelector("#bulletList");
-const fixList = document.querySelector("#fixList");
-const scoreBreakdownList = document.querySelector("#scoreBreakdownList");
-const rewriteSuggestionsList = document.querySelector("#rewriteSuggestionsList");
-const copyReport = document.querySelector("#copyReport");
-const canvas = document.querySelector("#resultCanvas");
-const demoSelect = document.querySelector("#demoSelect");
-const landingPaste = document.querySelector("#landingPaste");
-const inferButton = document.querySelector("#inferButton");
-const copyButton = document.querySelector("#copyButton");
-const packButton = document.querySelector("#packButton");
-const downloadButton = document.querySelector("#downloadButton");
-const shareButton = document.querySelector("#shareButton");
+const el = id => document.getElementById(id);
+const form = el("roastForm");
+const source = el("landingPaste");
+const type = el("offerType");
+const demo = el("demoSelect");
+const fields = el("fields");
+const drafts = new Drafts();
+const examples = [{ name: "Invoice reminders", values: invoiceExample }, ...DEMO_PRESETS];
+let noticeTimer;
 
-const EMPTY_FORM_VALUES = Object.fromEntries(FIELD_KEYS.map((key) => [key, ""]));
-EMPTY_FORM_VALUES.offerType = "saas-subscription";
-EMPTY_FORM_VALUES.priceCurrency = "EUR";
-EMPTY_FORM_VALUES.priceCadence = "one-time-forever";
-
-let currentAnalysis = analyzeSubmission({});
-
-function setAppState(state) {
-  document.documentElement.dataset.appState = state;
+function notify(message) {
+  el("status").textContent = message;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { el("status").textContent = ""; }, 3000);
 }
 
-function getFormSubmission() {
-  return Object.fromEntries(new FormData(form).entries());
-}
-
-function updateFromForm() {
-  updateResult(analyzeSubmission(getFormSubmission()));
-  setAppState("editing");
-}
-
-function formatPoints(points) {
-  return points > 0 ? `+${points}` : String(points);
-}
-
-function renderScoreBreakdown(scoreBreakdown) {
-  scoreBreakdownList.replaceChildren(
-    ...scoreBreakdown.map((entry) => {
-      const item = document.createElement("li");
-      const points = document.createElement("strong");
-      const detail = document.createElement("span");
-      const max = entry.max > 0 ? `/${entry.max}` : "";
-
-      points.textContent = `${formatPoints(entry.points)}${max} `;
-      points.dataset.scoreSign = entry.points < 0 ? "negative" : entry.points > 0 ? "positive" : "neutral";
-      detail.textContent = `${entry.label}: ${entry.detail}`;
-
-      item.append(points, detail);
-      return item;
-    }),
-  );
-}
-
-function renderRewriteSuggestions(rewriteSuggestions) {
-  rewriteSuggestionsList.replaceChildren(
-    ...rewriteSuggestions.map((suggestion) => {
-      const item = document.createElement("li");
-      const label = document.createElement("strong");
-      const text = document.createElement("span");
-
-      label.textContent = `${suggestion.label}: `;
-      text.textContent = suggestion.text;
-      item.append(label, text, createCopyButton(`${suggestion.label}: ${suggestion.text}`, "rewrite"));
-      return item;
-    }),
-  );
-}
-
-function renderFixes(fixes) {
-  fixList.replaceChildren(
-    ...fixes.map((fix) => {
-      const item = document.createElement("li");
-      const text = document.createElement("span");
-
-      text.textContent = fix;
-      item.append(text, createCopyButton(fix, "fix"));
-      return item;
-    }),
-  );
-}
-
-function createCopyButton(text, kind) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "inline-copy";
-  button.setAttribute("data-copy-kind", kind);
-  button.textContent = "Copy";
-
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+async function copy(text, button) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notify("Copied to clipboard");
+    if (button) {
+      const original = button.dataset.label ??= button.textContent;
       button.textContent = "Copied";
-    } catch {
-      button.textContent = "Copy blocked";
+      setTimeout(() => { button.textContent = original; }, 1200);
     }
-    setTimeout(() => {
-      button.textContent = "Copy";
-    }, 1100);
-  });
-
-  return button;
-}
-
-function updateResult(analysis) {
-  currentAnalysis = analysis;
-  const topIssue = getTopIssueBadge(analysis);
-
-  scoreValue.textContent = String(analysis.score);
-  leakLevel.textContent = `${analysis.leakLevel} - ${analysis.estimatedLeak}`;
-  topIssueBadge.textContent = topIssue.label;
-  topIssueBadge.title = topIssue.detail;
-  roastText.textContent = analysis.roast;
-  renderScoreBreakdown(analysis.scoreBreakdown);
-  renderRewriteSuggestions(analysis.rewriteSuggestions);
-  bulletList.replaceChildren(
-    ...analysis.bullets.map((bullet) => {
-      const item = document.createElement("li");
-      item.textContent = bullet;
-      return item;
-    }),
-  );
-  renderFixes(analysis.fixes);
-  copyReport.value = buildCopyReport(analysis);
-  renderCard(canvas, analysis);
-}
-
-function setFormValues(values) {
-  for (const [key, value] of Object.entries(values)) {
-    const field = form.elements.namedItem(key);
-    if (field) {
-      field.value = value;
-    }
+  } catch {
+    el("copyText").value = text;
+    el("manualCopy").showModal();
+    el("copyText").select();
   }
 }
 
-function resetFormValues() {
-  setFormValues(EMPTY_FORM_VALUES);
+function syncFields() {
+  for (const field of form.elements) {
+    if (field.name && field !== type) field.value = drafts.current?.submission[field.name] ?? "";
+  }
+  if (drafts.current) type.value = drafts.current.submission.offerType;
 }
 
-function loadDemo(index = 0) {
-  const preset = DEMO_PRESETS[index] ?? DEMO_PRESETS[0];
-  setFormValues(preset.values);
-  demoSelect.value = String(DEMO_PRESETS.indexOf(preset));
-  updateResult(analyzeSubmission(preset.values));
-  setAppState("demo");
+function render() {
+  const pending = drafts.pending(source.value);
+  const ready = Boolean(drafts.current && !pending);
+  if (ready) type.value = drafts.current.submission.offerType;
+  el("editorTitle").textContent = !pending && demo.value ? "Example copy" : "Your copy";
+  const words = source.value.trim().match(/\S+/g)?.length ?? 0;
+  el("wordCount").textContent = words + (words === 1 ? " word" : " words");
+  el("report").hidden = !ready;
+  el("waiting").hidden = ready;
+  el("pending").hidden = !pending;
+  el("undo").hidden = !drafts.current;
+  fields.hidden = pending;
+  el("analyzeLabel").textContent = pending && drafts.edited ? "Replace fields and analyze" : "Analyze offer";
+  el("pendingMessage").textContent = !words ? "No copy entered. Undo to restore the previous draft." : drafts.edited
+    ? "Analyzing new text replaces your field edits." : "New text is ready for review.";
+  el("waitText").textContent = pending && drafts.current
+    ? "The text changed. Analyze the new copy or undo the edit to return to your last result."
+    : "Paste an offer or fill in the individual fields to see your score.";
+  el("hint").textContent = drafts.edited && !pending ? "Using your field edits" : "English copy · One offer at a time";
+  if (!ready) {
+    el("fieldCount").textContent = "";
+    return;
+  }
+  const missing = drafts.current.missingFields.length;
+  el("fieldCount").textContent = missing ? missing + " missing" : "";
+  el("tryRewrite").hidden = demo.value !== "0";
+  renderResults(drafts, copy);
 }
 
-function mountDemoOptions() {
-  demoSelect.replaceChildren(
-    ...DEMO_PRESETS.map((preset, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = preset.name;
-      return option;
-    }),
-  );
+function showExample(index) {
+  const { values } = examples[index];
+  demo.value = String(index);
+  drafts.before = null;
+  source.value = exampleText(values);
+  drafts.load(source.value, values);
+  syncFields();
+  fields.open = false;
+  selectView("priorities");
+  render();
 }
 
-form.addEventListener("submit", (event) => {
+function clearEditor() {
+  drafts.before = null;
+  drafts.text = source.value = "";
+  drafts.current = null;
+  drafts.edited = false;
+  demo.value = "";
+  type.value = "saas-subscription";
+  syncFields();
+  fields.open = false;
+  el("copyText").value = "";
+  for (const id of ["versions", "ledger", "issues", "remainingIssues", "suggestions", "rows"]) {
+    el(id).replaceChildren();
+  }
+  el("resultCanvas").width = 1080;
+  el("moreIssues").open = el("advice").open = false;
+  selectView("priorities");
+  render();
+  source.focus();
+}
+
+function confirmReplace() {
+  if (!drafts.edited && !drafts.pending(source.value) && demo.value && !drafts.before) return true;
+  if (!drafts.current && !source.value && !drafts.before) return true;
+  return window.confirm("Clear this draft and any saved comparison?");
+}
+
+let selectedExample = "0";
+demo.addEventListener("change", () => {
+  const next = demo.value;
+  demo.value = selectedExample;
+  if (!confirmReplace()) return;
+  selectedExample = next;
+  if (next === "") clearEditor();
+  else showExample(Number(next));
+});
+el("clear").addEventListener("click", () => {
+  if (!confirmReplace()) return;
+  selectedExample = "";
+  clearEditor();
+});
+
+form.addEventListener("input", event => {
+  if (event.target === source) {
+    render();
+    return;
+  }
+  if (event.target === type && drafts.pending(source.value)) return;
+  demo.value = selectedExample = "";
+  drafts.edit(Object.fromEntries(new FormData(form)));
+  render();
+});
+
+el("undo").addEventListener("click", () => {
+  source.value = drafts.text;
+  render();
+});
+
+form.addEventListener("submit", event => {
   event.preventDefault();
-  updateFromForm();
-  setAppState("analyzed");
+  if (drafts.pending(source.value) || !drafts.current) {
+    if (!drafts.analyze(source.value, type.value)) {
+      notify("Paste text or enter your offer in the individual fields.");
+      source.focus();
+      return;
+    }
+    demo.value = selectedExample = "";
+    syncFields();
+  }
+  render();
+  selectView(drafts.before ? "compare" : "priorities");
+  notify("Clarity score: " + drafts.current.score + " out of 100");
+  if (window.matchMedia("(max-width: 860px)").matches) el("results").focus();
 });
 
-form.addEventListener("input", updateFromForm);
-form.addEventListener("change", updateFromForm);
-
-demoSelect.addEventListener("change", () => {
-  loadDemo(Number(demoSelect.value));
+el("saveBefore").addEventListener("click", () => {
+  drafts.saveBefore();
+  render();
+  selectView("compare");
+  notify("Before saved in this tab. Edit your copy and analyze again.");
 });
 
-inferButton.addEventListener("click", () => {
-  const inferred = inferLandingPageFields(landingPaste.value);
-  resetFormValues();
-  setFormValues(inferred);
-  updateFromForm();
-  setAppState("inferred");
+el("tryRewrite").addEventListener("click", () => {
+  if (demo.value !== "0") return;
+  if (!drafts.before) drafts.saveBefore();
+  source.value = exampleText(invoiceRewrite);
+  drafts.load(source.value, invoiceRewrite);
+  demo.value = selectedExample = "";
+  syncFields();
+  render();
+  selectView("compare");
 });
 
-function buildShareText(analysis) {
-  return [
-    `My Revenue Leak Score: ${analysis.score}/100`,
-    analysis.roast,
-    "Fix the leaks before you buy ads.",
-  ].join("\n");
+el("resetBefore").addEventListener("click", () => {
+  drafts.before = null;
+  el("versions").replaceChildren();
+  render();
+  selectView("priorities");
+});
+for (const tab of document.querySelectorAll("[data-view]")) {
+  tab.addEventListener("click", () => selectView(tab.dataset.view));
+}
+el("copyButton").addEventListener("click", () => {
+  const diff = drafts.comparison();
+  const report = buildCopyReport(drafts.current);
+  copy(diff ? report + "\n\n" + formatComparison(diff) : report);
+});
+el("help").addEventListener("click", () => el("guide").showModal());
+el("openExport").addEventListener("click", () => {
+  // Rendering on demand avoids drawing 1.46 million pixels on each keystroke.
+  renderCard(el("resultCanvas"), drafts.current, drafts.before);
+  const cleanup = prepareDownload(el("resultCanvas"), el("cardPreview"), el("downloadButton"), el("exportHint"));
+  el("export").addEventListener("close", cleanup, { once: true });
+  el("export").showModal();
+});
+el("manualCopy").addEventListener("close", () => { el("copyText").value = ""; });
+el("shareButton").addEventListener("click", () => copy(buildShareText(drafts.current), el("shareButton")));
+for (const close of document.querySelectorAll(".close")) {
+  close.addEventListener("click", () => close.closest("dialog").close());
 }
 
-copyButton.addEventListener("click", async () => {
-  copyReport.select();
-  try {
-    await navigator.clipboard.writeText(copyReport.value);
-    copyButton.textContent = "Copied";
-    setAppState("copied");
-  } catch {
-    copyButton.textContent = "Selected";
-    setAppState("selected");
-  }
-  setTimeout(() => {
-    copyButton.textContent = "Copy report";
-    if (document.documentElement.dataset.appState === "copied" || document.documentElement.dataset.appState === "selected") {
-      setAppState("analyzed");
-    }
-  }, 1200);
-});
-
-packButton.addEventListener("click", async () => {
-  const packRequest = buildPackRequest(currentAnalysis);
-  try {
-    await navigator.clipboard.writeText(packRequest);
-    packButton.textContent = "Pack request copied";
-    setAppState("pack-copied");
-  } catch {
-    copyReport.value = packRequest;
-    copyReport.select();
-    packButton.textContent = "Selected request";
-    setAppState("pack-selected");
-  }
-  setTimeout(() => {
-    packButton.textContent = "Copy pack request";
-    if (document.documentElement.dataset.appState === "pack-copied" || document.documentElement.dataset.appState === "pack-selected") {
-      setAppState("analyzed");
-    }
-  }, 1400);
-});
-
-downloadButton.addEventListener("click", () => {
-  downloadCanvas(canvas);
-  setAppState("downloaded");
-});
-
-shareButton.addEventListener("click", async () => {
-  const shareText = buildShareText(currentAnalysis);
-  try {
-    await navigator.clipboard.writeText(shareText);
-    shareButton.textContent = "Share text copied";
-    setAppState("share-copied");
-  } catch {
-    shareButton.textContent = "Copy blocked";
-    setAppState("share-copy-blocked");
-  }
-  setTimeout(() => {
-    shareButton.textContent = "Copy share text";
-    if (document.documentElement.dataset.appState === "share-copied" || document.documentElement.dataset.appState === "share-copy-blocked") {
-      setAppState("analyzed");
-    }
-  }, 1400);
-});
-
-mountDemoOptions();
-loadDemo(1);
+demo.add(new Option("Custom offer", ""));
+examples.forEach(({ name }, i) => demo.add(new Option(name, String(i))));
+showExample(0);
+form.querySelector('[type="submit"]').disabled = false;

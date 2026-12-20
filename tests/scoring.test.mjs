@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import {
   FIELD_KEYS,
   analyzeSubmission,
-  buildPackRequest,
+  buildShareText,
   buildCopyReport,
   getTopIssueBadge,
   normalizeSubmission,
 } from "../src/scoring.js";
-import { PHRASE_BANK, selectPhrases } from "../src/phrase-bank.js";
+import { DEMO_PRESETS } from "../src/demo-presets.js";
 
 const weakSubmission = {
   offerType: "saas-subscription",
@@ -81,90 +81,52 @@ test("analysis rewards specific pricing copy more than vague copy", () => {
   assert.ok(strong.tags.includes("handles-objection"));
 });
 
-test("selectPhrases is deterministic and returns category-matched content", () => {
-  const phrasesA = selectPhrases(["missing-price", "weak-cta", "no-proof"], PHRASE_BANK);
-  const phrasesB = selectPhrases(["missing-price", "weak-cta", "no-proof"], PHRASE_BANK);
-
-  assert.deepEqual(phrasesA, phrasesB);
-  assert.equal(phrasesA.length, 3);
-  assert.equal(new Set(phrasesA.map((phrase) => phrase.tag)).size, 3);
-});
-
-test("copy report includes the score, bullets, and productized paid offer", () => {
-  const analysis = analyzeSubmission(strongSubmission);
-  const report = buildCopyReport(analysis);
-
-  assert.match(report, /Revenue Leak Score:/);
+test("reports contain the rubric without invented estimates or a checkout pitch", () => {
+  const report = buildCopyReport(analyzeSubmission(strongSubmission));
+  assert.match(report, /Revenue Leak Roast \| Clarity score:/);
   assert.match(report, /Offer type: One-time service/);
   assert.match(report, /Price: 49 EUR \(one-time \/ forever\)/);
-  assert.match(report, /Top leaks:/);
   assert.match(report, /Practical fixes:/);
-  assert.match(report, /Revenue Leak Pack/);
-  assert.match(report, /49 EUR/);
-  assert.match(report, /1-page human teardown/);
-  assert.match(report, /5 rewritten headline\/CTA options/);
-  assert.match(report, /pasted text only/);
+  assert.doesNotMatch(report, /Paid offer|Revenue Leak Pack|warm buyers|Estimated leak/);
 });
 
-test("analysis returns deterministic rewrite suggestions for the highest-risk leaks", () => {
-  const analysis = analyzeSubmission({
-    offerType: "saas-subscription",
-    icp: "busy founders who want AI to write marketing copy",
-    headline: "AI-powered content for everyone",
-    subhead: "Generate blogs, tweets, ads, and emails instantly with the best AI platform",
-    offer: "All-in-one AI writing tools",
-    price: "499",
-    priceCurrency: "EUR",
-    priceCadence: "monthly",
-    cta: "Get started",
-    proof: "10,000 generations created",
-    objection: "Buyers worry this is just another thin wrapper around ChatGPT",
-  });
-  const report = buildCopyReport(analysis);
-
-  assert.ok(Array.isArray(analysis.rewriteSuggestions));
-  assert.ok(analysis.rewriteSuggestions.length >= 4);
-  assert.ok(analysis.rewriteSuggestions.some((suggestion) => suggestion.label === "Headline formula"));
-  assert.ok(analysis.rewriteSuggestions.some((suggestion) => suggestion.label === "Proof upgrade"));
-  assert.match(analysis.rewriteSuggestions.map((suggestion) => suggestion.text).join("\n"), /AI wrapper|workflow|proof|price/i);
-  assert.match(report, /Rewrite suggestions:/);
-  assert.match(report, /Headline formula:/);
+test("sharing omits private inputs even when the price and proof contain them", () => {
+  const marker = "PRIVATE_SUBMISSION";
+  const result = analyzeSubmission(Object.fromEntries(FIELD_KEYS.map(key => [key, marker])));
+  const text = buildShareText(result);
+  assert.match(text, /\/100/);
+  assert.doesNotMatch(text, /PRIVATE_SUBMISSION/);
 });
 
-test("rewrite suggestions are copy-ready drafts without placeholder brackets", () => {
-  const analysis = analyzeSubmission({
-    offerType: "saas-subscription",
-    icp: "busy founders who want AI to write marketing copy",
-    headline: "AI-powered content for everyone",
-    subhead: "Generate blogs, tweets, ads, and emails instantly with the best AI platform",
-    offer: "All-in-one AI writing tools",
-    price: "29",
-    priceCurrency: "EUR",
-    priceCadence: "monthly",
-    cta: "Get started",
-    proof: "10,000 generations created",
-    objection: "Buyers worry this is just another thin wrapper around ChatGPT",
-  });
-  const joinedSuggestions = analysis.rewriteSuggestions.map((suggestion) => suggestion.text).join("\n");
-
-  assert.match(joinedSuggestions, /Try:/);
-  assert.match(joinedSuggestions, /busy founders/i);
-  assert.match(joinedSuggestions, /29 EUR \(monthly\)/);
-  assert.doesNotMatch(joinedSuggestions, /\[[^\]]+\]/);
+test("each suggested fix matches a reported issue, with no padding for strong offers", () => {
+  for (const { values } of DEMO_PRESETS) {
+    const result = analyzeSubmission(values);
+    assert.deepEqual(result.fixes, result.issues.slice(0, 3).map(issue => issue.fix));
+    assert.deepEqual(result.bullets, result.issues.slice(0, 3).map(issue => issue.message));
+    assert.equal(result.rewriteSuggestions.length, 4);
+    assert.doesNotMatch(result.rewriteSuggestions.map(row => row.text).join(" "), /teardown|in 60 seconds/i);
+    assert.deepEqual(analyzeSubmission(values), result);
+  }
 });
 
-test("pack request stays productized and manual", () => {
-  const analysis = analyzeSubmission(strongSubmission);
-  const request = buildPackRequest(analysis);
+test("objections about privacy do not identify the product as an AI writer", () => {
+  const result = analyzeSubmission({ ...strongSubmission, objection: "We do not send any data to ChatGPT." });
+  assert.ok(!result.tags.includes("ai-wrapper-risk"));
+});
 
-  assert.match(request, /I want the 49 EUR Revenue Leak Pack/);
-  assert.match(request, /Revenue Leak Score:/);
-  assert.match(request, /1-page human teardown/);
-  assert.match(request, /pasted text only/);
-  assert.match(request, /manual checkout/i);
-  assert.match(request, /No upload/);
-  assert.match(request, /no account/);
-  assert.match(request, /no call/);
+test("zero customers are not evidence of adoption, unlike a measured reduction in defects", () => {
+  const empty = analyzeSubmission({ ...strongSubmission, proof: "Used by 0 customers, 0 revenue last month." });
+  const reduced = analyzeSubmission({ ...strongSubmission, proof: "Used by 21 teams to reduce errors from 30 to 0 in 60 days." });
+  assert.ok(empty.tags.includes("no-proof"));
+  assert.ok(reduced.tags.includes("credible-proof"));
+});
+
+test("equivalent prices have equivalent scores across currencies and decimal separators", () => {
+  const local = DEMO_PRESETS.find(d => d.name === "Local service business").values;
+  const extension = DEMO_PRESETS.find(d => d.name === "Chrome extension").values;
+  const score = (values, price, priceCurrency) => analyzeSubmission({ ...values, price, priceCurrency }).score;
+  assert.equal(score(local, "10000", "JPY"), score(local, "60", "EUR"));
+  assert.equal(score(extension, "12,99", "EUR"), score(extension, "12.99", "EUR"));
 });
 
 test("top issue badge names the first action instead of repeating the whole report", () => {
@@ -172,10 +134,10 @@ test("top issue badge names the first action instead of repeating the whole repo
   const strong = analyzeSubmission(strongSubmission);
 
   assert.deepEqual(getTopIssueBadge(weak), {
-    label: "Add price anchor first",
+    label: "Show the price",
     detail: "Add a simple amount, currency, and cadence near the CTA.",
   });
-  assert.equal(getTopIssueBadge(strong).label, "Tighten the strongest proof");
+  assert.equal(getTopIssueBadge(strong).label, "No priority issues");
 });
 
 test("price cadence is normalized and reflected in the copy report", () => {
@@ -262,7 +224,7 @@ test("catastrophic recurring price creates a critical issue and caps the score",
   });
 
   assert.ok(result.score <= 20, `expected catastrophic price score <= 20, got ${result.score}`);
-  assert.equal(result.leakLevel, "Critical leak");
+  assert.equal(result.leakLevel, "Missing essentials");
   assert.equal(result.issues[0].id, "catastrophic-price");
   assert.ok(result.tags.includes("catastrophic-price"));
   assert.ok(result.tags.includes("proof-value-mismatch"));
@@ -345,12 +307,11 @@ test("AI wrapper copy gets painfully specific warnings instead of generic insult
 
   assert.ok(aiWrapper.score < 75, `expected AI wrapper score < 75, got ${aiWrapper.score}`);
   assert.ok(aiWrapper.tags.includes("ai-wrapper-risk"));
-  assert.match(joinedOutput, /wrapper|ChatGPT|generic/i);
+  assert.match(joinedOutput, /workflow|AI features|generic/i);
   assert.doesNotMatch(joinedOutput, /\bstupid|trash|garbage\b/i);
 });
 
-test("demo presets cover multiple launch audiences", async () => {
-  const { DEMO_PRESETS } = await import("../src/demo-presets.js");
+test("demo presets cover multiple launch audiences", () => {
   const names = DEMO_PRESETS.map((preset) => preset.name);
 
   assert.ok(DEMO_PRESETS.length >= 8);
