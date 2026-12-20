@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compareAnalyses, formatComparison } from "../src/core/comparison.js";
-import { analyzeSubmission } from "../src/scoring.js";
+import { invoiceRewrite } from "../src/data/example.js";
+import { analyzeSubmission, getTopIssueBadge } from "../src/scoring.js";
 
 test("identical analyses have zero changes, even when some issues remain", () => {
   const original = analyzeSubmission({ cta: "Learn more" });
@@ -54,9 +55,38 @@ test("issue identity is independent of evidence, severity or a shared dimension"
   assert.equal(diff.resolved[0], gone);
   assert.equal(diff.added[0], fresh);
   const text = formatComparison(diff);
-  assert.match(text, /Resolved issues \(1\): Price/);
-  assert.match(text, /New issues \(1\): Price/);
+  assert.match(text, /Resolved issues \(1\): Price \(Show the price\)/);
+  assert.match(text, /New issues \(1\): Price \(Clarify the amount\)/);
   assert.doesNotMatch(text, /PRIVATE/);
+});
+
+test("activity counts and missing proof have distinct actions in the UI and report", () => {
+  const before = analyzeSubmission({ ...invoiceRewrite, proof: "10,000 words generated" });
+  const after = analyzeSubmission({ ...invoiceRewrite, proof: "" });
+  const diff = compareAnalyses(before, after);
+  const title = issue => getTopIssueBadge({ issues: [issue] }).label;
+  assert.deepEqual(diff.resolved.map(title), ["Link activity counts to a customer outcome"]);
+  assert.deepEqual(diff.added.map(title), ["Strengthen the evidence"]);
+  const report = formatComparison(diff);
+  assert.deepEqual(report.split("\n").slice(-2), [
+    "Resolved issues (1): Proof (Link activity counts to a customer outcome)",
+    "New issues (1): Proof (Strengthen the evidence)",
+  ]);
+  assert.doesNotMatch(report, /10,000 words generated|No proof pasted/);
+});
+
+test("unknown issue IDs cannot expose private text in comparison labels", () => {
+  const issues = ["PRIVATE ID", "constructor", "__proto__"].map(id => ({
+    id, dimension: "PRIVATE DIMENSION", message: "PRIVATE MESSAGE", fix: "PRIVATE FIX",
+  }));
+  const before = { score: 0, scoreBreakdown: [], issues };
+  const diff = compareAnalyses(before, { ...before, issues: [] });
+  for (const issue of issues) {
+    assert.equal(getTopIssueBadge({ issues: [issue] }).label, "Review this issue");
+  }
+  const report = formatComparison(diff);
+  assert.match(report, /Resolved issues \(3\): Review this issue, Review this issue, Review this issue/);
+  assert.doesNotMatch(report, /PRIVATE|constructor|__proto__/);
 });
 
 test("editing a real draft leaves the baseline intact and emits an aggregate report", () => {

@@ -1,3 +1,5 @@
+import { getIssueLabel } from "./recommendations.js";
+
 function uniqueIssues(source, other) {
   const known = new Set(other.map(issue => issue.id));
   return source.filter(issue => !known.has(issue.id));
@@ -34,11 +36,16 @@ function scoreLine({ label, before, after, max, delta }) {
   return `${label}: ${before}${unit} → ${after}${unit} (${change})`;
 }
 
-// Only rubric labels, points and issue dimensions belong in a shared comparison.
-// Evidence, copy excerpts and free-form details can contain private text.
-function dimensions(issues) {
-  const names = new Set(issues.map(issue => issue.dimension));
-  return [...names].join(", ") || "None";
+// Export only fixed labels. Evidence, copy excerpts and free-form details can be private.
+const PUBLIC_DIMENSIONS = new Set([
+  "Audience", "Headline", "Subhead", "Offer", "Price", "Proof", "CTA", "Objection", "Differentiation", "Tone",
+]);
+
+function issueLabels(issues) {
+  return issues.map(({ id, dimension }) => {
+    const action = getIssueLabel(id);
+    return PUBLIC_DIMENSIONS.has(dimension) ? `${dimension} (${action})` : action;
+  }).join(", ") || "None";
 }
 
 export function formatComparison(diff) {
@@ -48,7 +55,7 @@ export function formatComparison(diff) {
     "",
     ...diff.rows.map(scoreLine),
     "",
-    `Resolved issues (${diff.resolved.length}): ${dimensions(diff.resolved)}`,
-    `New issues (${diff.added.length}): ${dimensions(diff.added)}`,
+    `Resolved issues (${diff.resolved.length}): ${issueLabels(diff.resolved)}`,
+    `New issues (${diff.added.length}): ${issueLabels(diff.added)}`,
   ].join("\n");
 }

@@ -1,4 +1,4 @@
-import { getTopIssueBadge } from "../core/recommendations.js";
+import { getIssueLabel, getTopIssueBadge } from "../core/recommendations.js";
 import { formatPriceSummary, formatOfferTypeSummary } from "../core/pricing.js";
 
 const byId = id => document.getElementById(id);
@@ -68,7 +68,7 @@ function renderDiff(diff, drafts) {
     return tr;
   }));
   for (const key of ["resolved", "added"]) {
-    const names = diff[key].map(issue => getTopIssueBadge({ issues: [issue] }).label);
+    const names = diff[key].map(issue => getIssueLabel(issue.id));
     const prefix = key === "resolved" ? "Resolved" : "New";
     byId(key).textContent = prefix + " (" + names.length + "): " + (names.join(", ") || "None");
   }
@@ -102,7 +102,7 @@ export function renderResults(drafts, copy) {
   byId("differences").hidden = !diff;
   if (diff) renderDiff(diff, drafts);
   const items = issues.map((issue, i) => checklistItem(
-    getTopIssueBadge({ issues: [issue] }).label, issue.fix, copy, i,
+    getIssueLabel(issue.id), issue.fix, copy, i,
   ));
   if (!items.length) items.push(node("li", "Ask a potential buyer what they expect after clicking.", "empty"));
   const remaining = items.slice(3);

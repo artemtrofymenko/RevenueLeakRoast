@@ -2,8 +2,30 @@ import { ACTIVITY_PROOF_PHRASES, OUTCOME_PHRASES, PROOF_CONTEXT_PHRASES } from "
 import { clamp, countPhraseHits, hasConcreteNumber, hasPhrase } from "./normalization.js";
 import { addIssue } from "./rubric.js";
 
-export function evaluateProof(proof) {
-  if (!proof) {
+// Match the whole count so the fractional part of "1.0 customers" is never a zero.
+const ZERO_COUNT = /(?<![\w.,])(?:no|zero|0(?:[.,]0+)?)\s+(?:(?:paid|paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\b/gi;
+const TIME_WINDOW = /\b(?:in|over|for|during|last|past)\s+\d+(?:[.,]\d+)?\s+(?:hours?|days?|weeks?|months?|years?)\b/gi;
+
+function adoptionEvidence(text) {
+  let zeroAdoption = false;
+  const proof = text.replace(ZERO_COUNT, (count, index) => {
+    const after = text.slice(index + count.length);
+    if (/^\s+to\s+[1-9]/i.test(after) && /\bfrom\s+$/i.test(text.slice(0, index))) return count;
+
+    // Calls and losses are not adoption counts. Ignore these phrases so they
+    // neither veto separate evidence nor earn credit for the zero itself.
+    if (/\bsales$/i.test(count) && /^\s+calls?\b/i.test(after)) return "";
+    if (/\b(?:customers?|clients?|users?|subscribers?)$/i.test(count) &&
+        /^\s+(?:churned|(?:(?:was|were)\s+)?lost)\b/i.test(after)) return "";
+
+    zeroAdoption = true;
+    return count;
+  });
+  return { proof, zeroAdoption };
+}
+
+export function evaluateProof(text) {
+  if (!text) {
     return {
       points: 0,
       strength: 0,
@@ -14,11 +36,11 @@ export function evaluateProof(proof) {
     };
   }
 
-  // Exclude explicit zero baselines from zero-adoption checks. A decimal
-  // fraction such as "1.0 customers" must not be read as a standalone zero.
-  const current = proof.replace(/\bfrom\s+(?:0|zero|no)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\s+to\s+(?=[1-9])/gi, "");
-  const zeroAdoption = /(?<![\w.,])(?:no|zero|0(?:[.,]0+)?)\s+(?:(?:paying|active|new)\s+)?(?:customers?|clients?|sales|revenue|users?|purchases?|subscribers?)\b/i;
-  if (zeroAdoption.test(current)) {
+  const { proof, zeroAdoption } = adoptionEvidence(text);
+  // After ignoring a negated count, require a separate metric. A reporting
+  // window ("in 90 days") supplies only context, unlike "saved 90 days".
+  const negationOnly = proof !== text && !hasConcreteNumber(proof.replace(TIME_WINDOW, ""));
+  if (zeroAdoption || negationOnly) {
     return {
       points: 2,
       strength: 2,

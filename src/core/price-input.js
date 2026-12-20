@@ -1,8 +1,18 @@
+// Only permanent free offers and explicit card notes qualify. A trial or
+// a free add-on says nothing about the price of the plan.
+export function isFreePrice(input) {
+  const text = input.trim().replace(/[.!]$/, "").trim();
+  const offer = /^free(?: forever)?(?:\s*\(([^()]+)\)|\s*[,–—-]\s*(.+))?$/i.exec(text);
+  if (!offer) return false;
+  const note = offer[1] ?? offer[2];
+  return !note || /^no (?:credit )?card (?:required|needed)$/i.test(note.trim());
+}
+
 // Treat one or two trailing digits as cents. Three digits must be a valid
 // thousands group, including in the existing "1,500" and "4,500" examples.
 export function parsePriceAmount(value) {
   const input = String(value ?? "").trim().replace(/\s+/gu, " ");
-  if (/^free(?: forever)?$/i.test(input)) return 0;
+  if (isFreePrice(input)) return 0;
 
   const grouped = /^\d{1,3}([., ])\d{3}(?:\1\d{3})*(?:([.,])\d{1,2})?$/.exec(input);
   let normalized = input;

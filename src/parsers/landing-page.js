@@ -1,4 +1,4 @@
-import { parsePriceAmount } from "../core/price-input.js";
+import { isFreePrice, parsePriceAmount } from "../core/price-input.js";
 
 const FIELD_LABELS = {
   icp: /^(icp|audience|buyer|customer|for)\s*:\s*(.+)$/i,
@@ -38,6 +38,10 @@ const CURRENCY = "(?:USD|EUR|GBP|JPY|CNY|AUD|CAD|CHF|HKD|SGD)";
 const PREFIX = new RegExp(`(?:(?<![a-z])${CURRENCY}|[€£$])$`, "i");
 const SUFFIX = new RegExp(`^(?:${CURRENCY}(?![a-z])|[€£$])`, "i");
 const SYMBOLS = { "€": "EUR", "£": "GBP", "$": "USD" };
+const MONEY_MARK = "(?:" + CURRENCY + "|[€£$])";
+const RANGE = "(?:[-–—−]|\\bto\\b)";
+const LOWER_ENDPOINT = new RegExp("^\\s*" + RANGE + "\\s*" + MONEY_MARK + "?\\s*\\d", "i");
+const UPPER_ENDPOINT = new RegExp("\\d\\s*" + MONEY_MARK + "?\\s*" + RANGE + "\\s*$", "i");
 const CADENCES = [
   ["weekly", /\b(?:wk|week|weekly)\b/i],
   ["monthly", /\b(?:mo|month|monthly)\b/i],
@@ -50,32 +54,57 @@ function samePlan(a, b) {
   return a.price === b.price && a.priceCurrency === b.priceCurrency && a.priceCadence === b.priceCadence;
 }
 
-function priceCandidates(line, labeled) {
-  if (/^free(?: forever)?$/i.test(line)) {
-    return [{ price: "Free" }];
+// A billing period next to the amount outranks later feature descriptions.
+function billingPeriod(before, after) {
+  const left = before.replace(PREFIX, "").trimEnd();
+  const right = after.replace(SUFFIX, "").trimStart();
+  let prefix;
+  let nearest;
+  let distance = Infinity;
+  for (const [period, pattern] of CADENCES) {
+    const index = right.search(pattern);
+    if (index >= 0 && index < distance) {
+      if (/^(?:\/|per|a|an|billed|charged)?\s*$/i.test(right.slice(0, index))) return period;
+      nearest = period;
+      distance = index;
+    }
+    const match = pattern.exec(left);
+    if (match && /^(?:\s+(?:plan|price|subscription|cost))?[:\s-]*$/i.test(left.slice(match.index + match[0].length))) {
+      prefix = period;
+    }
   }
+  return prefix ?? nearest ?? CADENCES.find(([, pattern]) => pattern.test(left))?.[0];
+}
+
+function priceCandidates(line, labeled) {
+  if (isFreePrice(line)) return [{ price: "Free" }];
   if (!labeled && /^(?:save[ds]?|earn(?:s|ed)?|used by|reduce[ds]?|increased?)\b/i.test(line)) return [];
-  if (/\d\s*[-\u2013\u2014]\s*\d/.test(line)) return [];
 
   const candidates = [];
   for (const match of line.matchAll(/\d+(?:[.,]\d+| \d{3}(?!\d))*/g)) {
     // Look only at the number's immediate context, even on a very long line.
     const end = match.index + match[0].length;
-    const before = line.slice(Math.max(0, match.index - 16), match.index).trimEnd();
+    const before = line.slice(Math.max(0, match.index - 48), match.index).trimEnd();
     const after = line.slice(end, end + 48).trimStart();
     const token = after.match(SUFFIX)?.[0] ?? before.match(PREFIX)?.[0];
     const perPeriod = /^(?:\/|per\s+)(?:wk|week|mo|month|quarter|yr|year)\b/i.test(after);
     const bareAmount = labeled && !before && !/^(?:%|[- ]?(?:days?|hours?|weeks?|months?|years?)\b)/i.test(after);
     if (!token && !perPeriod && !bareAmount) continue;
+    // A money range makes the plan ambiguous, even if a fee or saving is
+    // also quoted. Other ranges (seats, days) are just descriptive.
+    if (LOWER_ENDPOINT.test(after.replace(SUFFIX, "")) ||
+        UPPER_ENDPOINT.test(before.replace(PREFIX, ""))) {
+      if (token || perPeriod) return [null];
+      continue;
+    }
     if (/[-−]$/.test(before) || /^%/.test(after)) continue;
 
     const amount = parsePriceAmount(match[0]);
     if (!Number.isFinite(amount)) continue;
     const candidate = { price: String(amount) };
     if (token) candidate.priceCurrency = SYMBOLS[token] ?? token.toUpperCase();
-    const cadence = CADENCES.find(([, pattern]) => pattern.test(after))
-      ?? CADENCES.find(([, pattern]) => pattern.test(before));
-    if (cadence) candidate.priceCadence = cadence[0];
+    const cadence = billingPeriod(before, after);
+    if (cadence) candidate.priceCadence = cadence;
     if (!candidates.some(item => samePlan(item, candidate))) candidates.push(candidate);
     if (candidates.length === 2) break;
   }
@@ -119,11 +148,11 @@ export function inferLandingPageFields(rawText = "") {
     const prices = priceCandidates(line, false);
     if (prices.length) {
       otherPrices.push(...prices);
-    } else if (CTA_START.test(line) && line.length <= 76) {
+    } else if (!inferred.cta && CTA_START.test(line) && line.length <= 76) {
       setIfUseful(inferred, "cta", line);
-    } else if (/\d/.test(line) && PROOF_SIGNAL.test(line)) {
+    } else if (!inferred.proof && /\d/.test(line) && PROOF_SIGNAL.test(line)) {
       setIfUseful(inferred, "proof", line);
-    } else if (OBJECTION_SIGNAL.test(line)) {
+    } else if (!inferred.objection && OBJECTION_SIGNAL.test(line)) {
       setIfUseful(inferred, "objection", line);
     } else {
       unlabeled.push(line);
@@ -132,11 +161,11 @@ export function inferLandingPageFields(rawText = "") {
 
   // With multiple plans the buyer must choose which one to evaluate.
   const prices = labeledPrices.length ? labeledPrices.flatMap((line) => priceCandidates(line, true)) : otherPrices;
-  if (prices.length && prices.every(plan => samePlan(plan, prices[0]))) Object.assign(inferred, prices[0]);
+  if (prices.length && prices.every(plan => plan && samePlan(plan, prices[0]))) Object.assign(inferred, prices[0]);
 
-  setIfUseful(inferred, "headline", unlabeled[0]);
-  setIfUseful(inferred, "subhead", unlabeled[1]);
-  setIfUseful(inferred, "offer", unlabeled[2]);
+  for (const key of ["headline", "subhead", "offer"]) {
+    if (!inferred[key] && unlabeled.length) inferred[key] = unlabeled.shift();
+  }
   inferIcp(inferred);
 
   return inferred;

@@ -7,7 +7,7 @@ const TOP_ISSUE_LABELS = {
   "catastrophic-price": "Check the pricing model",
   "proof-value-mismatch": "Show the value for the price",
   "no-proof": "Strengthen the evidence",
-  "activity-proof": "Strengthen the evidence",
+  "activity-proof": "Link activity counts to a customer outcome",
   "weak-cta": "Clarify the next step",
   "generic-headline": "Make the headline specific",
   "thin-subhead": "Explain how it works",
@@ -17,6 +17,10 @@ const TOP_ISSUE_LABELS = {
   "ai-wrapper-risk": "Clarify the AI workflow",
   "hostile-tone": "Review the tone",
 };
+
+export function getIssueLabel(id) {
+  return Object.hasOwn(TOP_ISSUE_LABELS, id) ? TOP_ISSUE_LABELS[id] : "Review this issue";
+}
 
 const CTA_GUIDANCE = {
   "saas-subscription": "Tell readers whether the next step starts a trial, opens a demo or creates an account.",
@@ -57,7 +61,7 @@ export function getTopIssueBadge(analysis = {}) {
   }
 
   return {
-    label: TOP_ISSUE_LABELS[issue.id] ?? issue.dimension ?? "Fix the first leak",
+    label: getIssueLabel(issue.id),
     detail: issue.fix || issue.message || "Fix the highest-risk leak before buying traffic.",
   };
 }

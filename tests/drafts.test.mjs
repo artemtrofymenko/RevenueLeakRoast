@@ -136,3 +136,24 @@ test("reparsing any example preserves the score and free offers do not need bill
     }
   }
 });
+
+test("explaining plan limits in a rewrite does not change price fit or add a missing-price issue", () => {
+  for (const [base, note, type, points] of [
+    ["$49/month", " for 1-5 seats", "saas-subscription", 16],
+    ["€1,500/month", " for 1–5 users", "saas-subscription", 2],
+    ["€4,500 one-time", ", delivered in 7-10 days", "agency-sprint", 14],
+    ["Free", " (no credit card required)", "free-lead-magnet", 8],
+  ]) {
+    const drafts = new Drafts();
+    const text = exampleText(invoiceRewrite).replace(/^Price: .*$/m, "Price: " + base);
+    drafts.analyze(text, type);
+    drafts.saveBefore();
+    drafts.analyze(text.replace(/^Price: .*$/m, "Price: " + base + note), type);
+    const diff = drafts.comparison();
+    const price = diff.rows.find(row => row.id === "price-fit");
+    assert.deepEqual([price.before, price.after], [points, points], base);
+    assert.equal(diff.delta, 0, base);
+    assert.deepEqual(diff.added, [], base);
+    assert.deepEqual(diff.resolved, [], base);
+  }
+});
